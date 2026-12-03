@@ -1,0 +1,136 @@
+{
+  "audio_mix_policy": {
+    "voiceover_volume": 1.0,
+    "bgm_volume_ducked": 0.12,
+    "default_sfx_volume": 0.26,
+    "bgm_file_optional": null
+  },
+  "scene_sfx_events": [
+    {
+      "scene_id": 1,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.24, "reason": "Transisi pembuka Hook-First" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 22, "volume": 0.22, "reason": "Tantangan geli muncul sinkron kata 'ketiakmu'" },
+        { "sfx_file": "sfx/glitch.wav", "offset_frame": 96, "volume": 0.28, "reason": "Stempel KOK NGGAK GELI?! membanting sinkron kata 'nggak'" }
+      ]
+    },
+    {
+      "scene_id": 2,
+      "events": [
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 3, "volume": 0.24, "reason": "Zulfi mikir muncul membetulkan kacamata" },
+        { "sfx_file": "sfx/click.wav", "offset_frame": 38, "volume": 0.22, "reason": "Penegasan nama Zulfi" },
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 130, "volume": 0.22, "reason": "Maskot menyusut ke watermark kanan atas" }
+      ]
+    },
+    {
+      "scene_id": 3,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk adegan close-up pengukur tekanan" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 61, "volume": 0.23, "reason": "Jarum tekanan naik sinkron kata 'tekanan'" },
+        { "sfx_file": "sfx/glitch.wav", "offset_frame": 97, "volume": 0.27, "reason": "Stempel BUKAN SOAL TENAGA jatuh sinkron kata 'kuat'" }
+      ]
+    },
+    {
+      "scene_id": 4,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Split-screen Aristotle vs Darwin" },
+        { "sfx_file": "sfx/click.wav", "offset_frame": 80, "volume": 0.22, "reason": "Panel Charles Darwin menyala" },
+        { "sfx_file": "sfx/ding.wav", "offset_frame": 133, "volume": 0.27, "reason": "Stempel SYARAT WAJIB: KEJUTAN jatuh sinkron kata 'kejutan'" }
+      ]
+    },
+    {
+      "scene_id": 5,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk ruang klinik fMRI 1998" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 100, "volume": 0.23, "reason": "Label Blakemore muncul" },
+        { "sfx_file": "sfx/ding.wav", "offset_frame": 169, "volume": 0.28, "reason": "Sinar pemindai fMRI & stempel 1998 aktif" }
+      ]
+    },
+    {
+      "scene_id": 6,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk split scan otak" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 62, "volume": 0.22, "reason": "Area korteks kiri menyala" },
+        { "sfx_file": "sfx/ding.wav", "offset_frame": 90, "volume": 0.27, "reason": "Stempel RESPON KULIT MEREDUP sinkron kata 'meredup'" }
+      ]
+    },
+    {
+      "scene_id": 7,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk pusat kendali cerebellum" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 34, "volume": 0.23, "reason": "Otak kecil bersinar" },
+        { "sfx_file": "sfx/click.wav", "offset_frame": 101, "volume": 0.26, "reason": "Paket Efference Copy ditembakkan" }
+      ]
+    },
+    {
+      "scene_id": 8,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk close-up smartphone chat" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 76, "volume": 0.24, "reason": "Balon chat terkirim" },
+        { "sfx_file": "sfx/ding.wav", "offset_frame": 123, "volume": 0.26, "reason": "Stempel SUDAH DITEBAK DULUAN sinkron kata 'kaget'" }
+      ]
+    },
+    {
+      "scene_id": 9,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk meja eksperimen robot" },
+        { "sfx_file": "sfx/click.wav", "offset_frame": 74, "volume": 0.25, "reason": "Lengan robot geli menyapu" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 139, "volume": 0.22, "reason": "Kendali tangan relawan tersambung" }
+      ]
+    },
+    {
+      "scene_id": 10,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk panggung metrik jeda" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 43, "volume": 0.25, "reason": "Counter jeda robot bergerak menuju 200 milidetik" },
+        { "sfx_file": "sfx/ding.wav", "offset_frame": 104, "volume": 0.28, "reason": "Stempel PREDIKSI MELESET! jatuh sinkron kata 'meleset'" }
+      ]
+    },
+    {
+      "scene_id": 11,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk split Knismesis vs Gargalesis" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 74, "volume": 0.25, "reason": "Stempel KNISMESIS TETAP KERASA" },
+        { "sfx_file": "sfx/click.wav", "offset_frame": 112, "volume": 0.22, "reason": "Radar kulit menyala sinkron kata 'terasa'" }
+      ]
+    },
+    {
+      "scene_id": 12,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk peta area rentan tubuh" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 62, "volume": 0.22, "reason": "Sorotan contoh sensasi gargalesis" },
+        { "sfx_file": "sfx/ding.wav", "offset_frame": 136, "volume": 0.27, "reason": "Stempel REFLEKS MENGHINDAR sinkron kata 'menghindar'" }
+      ]
+    },
+    {
+      "scene_id": 13,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk visual riset dengan 84 peserta" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 99, "volume": 0.24, "reason": "Siluet peserta dan respons senyum muncul" },
+        { "sfx_file": "sfx/glitch.wav", "offset_frame": 136, "volume": 0.27, "reason": "Stempel RESPONS CAMPURAN jatuh pada penekanan visual" }
+      ]
+    },
+    {
+      "scene_id": 14,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk close-up dossier pengecualian" },
+        { "sfx_file": "sfx/pop.wav", "offset_frame": 33, "volume": 0.23, "reason": "Sorotan pengecualian riset" },
+        { "sfx_file": "sfx/ding.wav", "offset_frame": 110, "volume": 0.26, "reason": "Stempel ANOMALI RISET OTAK jatuh" }
+      ]
+    },
+    {
+      "scene_id": 15,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk panggung radar filter pintar" },
+        { "sfx_file": "sfx/chime.wav", "offset_frame": 98, "volume": 0.27, "reason": "Perisai siaga menyala sinkron kata 'siaga'" }
+      ]
+    },
+    {
+      "scene_id": 16,
+      "events": [
+        { "sfx_file": "sfx/whoosh.wav", "offset_frame": 0, "volume": 0.23, "reason": "Masuk panggung penutup CTA" },
+        { "sfx_file": "sfx/chime.wav", "offset_frame": 73, "volume": 0.28, "reason": "Ajakan ide misteri tubuh berikutnya" }
+      ]
+    }
+  ]
+}

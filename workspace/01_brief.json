@@ -1,0 +1,26 @@
+{
+  "project_metadata": {
+    "project_id": "XP_20261202_002",
+    "brand_name": "Xentra Project",
+    "topic": "Kenapa Manusia Tidak Bisa Menggelitik Dirinya Sendiri?",
+    "target_audience": "Audiens muda dan dewasa Indonesia usia 15-38 tahun yang penasaran dengan cara kerja otak, sains neurosains populer, dan misteri refleks tubuh sehari-hari",
+    "core_objective": "edukasi sains neurosains di balik sensasi geli (prediksi gerak oleh cerebellum, eksperimen robot dengan jeda hingga 200 ms, knismesis vs gargalesis, serta pengecualian sains) dalam format 2.5D Full-Scene Storytelling 90-120 detik dengan retensi tinggi dan penjaringan ide topik audiens"
+  },
+  "technical_constraints": {
+    "resolution": "1080x1920",
+    "fps": 30,
+    "visual_style_mode": "2.5d_full_scene_storytelling",
+    "ram_limit_gb": 6,
+    "render_concurrency": 1,
+    "min_duration_seconds": 90,
+    "max_duration_seconds": 120,
+    "min_total_frames": 2700,
+    "max_total_frames": 3600,
+    "audio_sync_mode": "azure_bookmark_word_boundaries",
+    "scene_buffer_frames": 8,
+    "mascot_intro_required": true,
+    "mascot_watermark_required": true,
+    "audience_topic_question_required": true
+  },
+  "creative_directive_for_zibyan": "Terapkan teknik Hook-First di detik ke-0 tanpa salam perkenalan: tantang penonton langsung ('Coba gelitik rusukmu sekarang... aneh kan, kok rasanya hambar dan nggak bikin ketawa?') ditemani ekspresi zulfi_kaget.png, lalu munculkan Zulfi di sekitar detik ke-4 memakai zulfi_mikir.png membetulkan kacamata ('Tenang, biar Zulfi dari Xentra bongkar cara kerja otak kita.') sebelum menyusut ke watermark pojok kanan atas. Susun 16-20 adegan bergaya 2.5D Full-Scene Storytelling berdurasi 90-120 detik dengan variasi panggung penuh 9:16 (klinik eksperimen robot 200 ms, pusat kendali otak kecil & korteks somatosensorik, perbandingan knismesis vs gargalesis, dan peta titik rentan), nada voiceover santai mengalir (TTS_RATE -10%, TTS_PITCH -2Hz), optimasi ejaan fonetik TTS, rotasi ekspresi zulfi_kaget/mikir/senyum, badge konteks kuning kiri-atas, watermark kanan-atas, stempel cap miring ber-shake, subtitle 1-2 kata pil kuning, dan pertanyaan penutup untuk audiens."
+}

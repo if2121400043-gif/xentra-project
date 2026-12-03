@@ -1,0 +1,756 @@
+import os
+import re
+import json
+import math
+import time
+import gc
+import glob
+import argparse
+import subprocess
+import tempfile
+from xml.sax.saxutils import escape
+import azure.cognitiveservices.speech as speechsdk
+from mutagen.mp3 import MP3
+from google import genai
+from google.genai import types
+from google.genai.errors import ServerError
+
+# API keys are loaded from process environment or the ignored root .env file.
+
+_client = None
+
+def get_client():
+    """Lazily initialize Gemini API client only when LLM calls are needed."""
+    global _client
+    if _client is None:
+        if not os.environ.get("GEMINI_API_KEY"):
+            raise RuntimeError(
+                "GEMINI_API_KEY is not configured. Set it in the process environment or .env."
+            )
+        _client = genai.Client()
+    return _client
+
+# Menggunakan model terbaru yang cepat dan kuat untuk JSON & Coding
+MODEL_ID = "gemini-3.8-flash"
+FALLBACK_MODEL_ID = "gemini-3.7-flash"
+
+# Konfigurasi voiceover Azure AI Speech.
+TTS_VOICE = "en-US-BrianMultilingualNeural"
+TTS_RATE = "+10%"
+TTS_PITCH = "+2Hz"
+
+# Peta optimasi fonetik 1-to-1 untuk kata serapan/brand agar pelafalan TTS natural
+# sambil menjaga ejaan baku tetap tampil rapi di subtitle layar.
+PHONETIC_TTS_MAP = {
+    "xentra": "Zentra",
+    "scroll": "skrol",
+    "scrolling": "skroling",
+    "doomscrolling": "dumskroling",
+    "refresh": "rifres",
+    "grayscale": "greiskel",
+    "jackpot": "jekpot",
+    "feed": "fid",
+    "reels": "rils",
+    "wi-fi": "waifai",
+    "wifi": "waifai",
+    "online": "onlain",
+    "offline": "oflain",
+    "cloud": "klaud",
+    "website": "websait",
+    "browser": "brauzer",
+    "server": "serfer",
+    "router": "ruter",
+    "smartphone": "smartfon",
+    "update": "apdet",
+    "upload": "aplod",
+    "download": "daunlod",
+    "gadget": "gejet",
+    "fomo": "Fomo",
+    "mindset": "maindset",
+    "deadline": "dedlain",
+    "design": "disain",
+    "designer": "disainer",
+    "stopping": "stoping",
+    "cue": "kyu",
+    "cues": "kyus",
+    "humanized": "hyumenaizd",
+    "variable": "fariabel",
+    "ratio": "rasio",
+    "timer": "taimer",
+    "app": "ep",
+    "like": "laik",
+    "share": "syer",
+    "lims": "Lims",
+    "soesilo": "Susilo",
+}
+
+def _build_phonetic_text(scene):
+    if scene.get("tts_phonetic_text"):
+        return scene["tts_phonetic_text"]
+    text = scene["voiceover_text"]
+    def _replace_word(match):
+        word = match.group(0)
+        return PHONETIC_TTS_MAP.get(word.lower(), word)
+    return re.sub(r"[A-Za-z][A-Za-z0-9'-]*", _replace_word, text)
+
+
+def _escape_text_with_breath_breaks(text):
+    fragments = []
+    position = 0
+    for boundary in re.finditer(r"(?:[.!?…]+(?=\s|$)|,(?=\s))", text):
+        fragments.append(escape(text[position:boundary.end()]))
+        fragments.append('<break time="300ms"/>')
+        position = boundary.end()
+    fragments.append(escape(text[position:]))
+    return "".join(fragments)
+
+
+# Path Folder
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+EMP_DIR = os.path.join(BASE_DIR, "employees")
+WORK_DIR = os.path.join(BASE_DIR, "workspace")
+REMOTION_DIR = os.path.join(BASE_DIR, "remotion_project")
+PUBLIC_SFX_DIR = os.path.join(REMOTION_DIR, "public", "sfx")
+PUBLIC_MASCOT_DIR = os.path.join(REMOTION_DIR, "public", "mascot")
+PREVIEW_DIR = os.path.join(WORK_DIR, "preview_frames")
+OUTPUT_DIR = os.path.join(BASE_DIR, "output")
+
+def load_env_file(path):
+    """Load simple KEY=VALUE entries without overriding process environment."""
+    if not os.path.isfile(path):
+        return
+    with open(path, "r", encoding="utf-8") as env_file:
+        for raw_line in env_file:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip()
+            if value.startswith(("'", '"')) and value.endswith(("'", '"')):
+                value = value[1:-1]
+            if key and key not in os.environ:
+                os.environ[key] = value
+
+load_env_file(os.path.join(BASE_DIR, ".env"))
+
+def read_sop(filename):
+    with open(os.path.join(EMP_DIR, filename), "r", encoding="utf-8") as f:
+        return f.read()
+
+def save_workspace(filename, content):
+    filepath = os.path.join(WORK_DIR, filename)
+    with open(filepath, "w", encoding="utf-8") as f:
+        if isinstance(content, (dict, list)):
+            json.dump(content, f, indent=2, ensure_ascii=False)
+        else:
+            f.write(content)
+    return filepath
+
+def load_workspace_json(filename):
+    with open(os.path.join(WORK_DIR, filename), "r", encoding="utf-8") as f:
+        return json.load(f)
+
+def clean_json_response(text):
+    text = text.strip()
+    if text.startswith("```json"):
+        text = text[7:]
+    elif text.startswith("```"):
+        text = text[3:]
+    if text.endswith("```"):
+        text = text[:-3]
+    return text.strip()
+
+def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None):
+    print(f"\n[⏳] {name} sedang bekerja...")
+    sop = read_sop(sop_file)
+    
+    config = types.GenerateContentConfig(
+        system_instruction=sop,
+        temperature=0.4,
+    )
+    if expect_json:
+        config.response_mime_type = "application/json"
+
+    contents = user_prompt
+    if image_paths:
+        parts = [user_prompt]
+        for img_path in image_paths:
+            if os.path.exists(img_path):
+                with open(img_path, "rb") as img_file:
+                    parts.append(
+                        types.Part.from_bytes(
+                            data=img_file.read(), mime_type="image/png"
+                        )
+                    )
+        contents = parts
+
+    response = None
+    models_to_try = [MODEL_ID, MODEL_ID, FALLBACK_MODEL_ID]
+    client = get_client()
+    for attempt, model_name in enumerate(models_to_try, start=1):
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=config
+            )
+            break
+        except ServerError as err:
+            if attempt == len(models_to_try):
+                raise
+            wait_sec = attempt * 5
+            print(f"[⚠️] {model_name} sibuk (503). Mencoba ulang dalam {wait_sec} detik...")
+            time.sleep(wait_sec)
+    
+    result_text = response.text
+    if expect_json:
+        cleaned = clean_json_response(result_text)
+        data = json.loads(cleaned)
+        print(f"[✅] {name} selesai (JSON valid).")
+        return data
+    else:
+        # Bersihkan pembungkus markdown jika ada untuk kode TSX
+        cleaned = result_text.strip()
+        if cleaned.startswith("```tsx"):
+            cleaned = cleaned[6:]
+        elif cleaned.startswith("```typescript"):
+            cleaned = cleaned[13:]
+        elif cleaned.startswith("```"):
+            cleaned = cleaned[3:]
+        if cleaned.endswith("```"):
+            cleaned = cleaned[:-3]
+        print(f"[✅] {name} selesai menulis kode.")
+        return cleaned.strip()
+
+def _synthesize_tts_file(
+    script_data,
+    output_path,
+    voice=TTS_VOICE,
+    rate=TTS_RATE,
+    pitch=TTS_PITCH,
+    region=None,
+):
+    api_key = os.environ.get("AZURE_SPEECH_KEY")
+    if not api_key:
+        raise RuntimeError(
+            "AZURE_SPEECH_KEY is not configured. Set it in the process environment or the ignored .env file."
+        )
+
+    region = region or os.environ.get("AZURE_SPEECH_REGION", "eastasia")
+    if not re.fullmatch(r"[a-z0-9-]+", region):
+        raise ValueError("AZURE_SPEECH_REGION must contain only lowercase letters, digits, or hyphens.")
+    full_text = script_data.get("full_tts_script", "").strip()
+    scenes = script_data.get("scenes", [])
+    if not full_text or not scenes:
+        raise ValueError("Script must include full_tts_script and at least one scene.")
+
+    word_pattern = re.compile(r"[^\W_]+(?:[’'-][^\W_]+)*", re.UNICODE)
+    full_words = word_pattern.findall(full_text)
+    display_words = []
+    spoken_words = []
+    for scene in scenes:
+        display = scene.get("voiceover_text", "").strip()
+        if not display:
+            raise ValueError(f"Scene {scene.get('scene_id')} has no voiceover_text.")
+        scene_display_words = word_pattern.findall(display)
+        phonetic = _build_phonetic_text(scene)
+        scene_spoken_words = word_pattern.findall(phonetic)
+        if len(scene_display_words) != len(scene_spoken_words):
+            raise ValueError(
+                f"Scene {scene.get('scene_id')} phonetic text must have one token per display word."
+            )
+        display_words.extend(scene_display_words)
+        spoken_words.extend(scene_spoken_words)
+
+    if [word.casefold() for word in display_words] != [
+        word.casefold() for word in full_words
+    ]:
+        raise ValueError(
+            "full_tts_script words must match the ordered voiceover_text words in scenes."
+        )
+
+    ssml_fragments = []
+    position = 0
+    for word_index, (display_word, spoken_word, match) in enumerate(zip(
+        display_words, spoken_words, word_pattern.finditer(full_text)
+    )):
+        ssml_fragments.append(
+            _escape_text_with_breath_breaks(full_text[position:match.start()])
+        )
+        ssml_fragments.append(
+            f'<bookmark mark="word-{word_index:05d}"/>'
+        )
+        if display_word.casefold() == spoken_word.casefold():
+            ssml_fragments.append(escape(match.group(0)))
+        else:
+            alias = escape(spoken_word, {'"': "&quot;"})
+            ssml_fragments.append(
+                f'<sub alias="{alias}">{escape(match.group(0))}</sub>'
+            )
+        position = match.end()
+    ssml_fragments.append(_escape_text_with_breath_breaks(full_text[position:]))
+    ssml = (
+        '<speak version="1.0" xml:lang="en-US">'
+        f'<voice name="{escape(voice)}" xml:lang="en-US">'
+        f'<prosody rate="{escape(rate)}" pitch="{escape(pitch)}">'
+        '<lang xml:lang="id-ID">'
+        f'{"".join(ssml_fragments)}'
+        "</lang></prosody></voice></speak>"
+    )
+
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", suffix=".mp3", dir=os.path.dirname(output_path), delete=False
+        ) as temp_audio:
+            temp_path = temp_audio.name
+
+        speech_config = speechsdk.SpeechConfig(
+            subscription=api_key,
+            region=region,
+        )
+        speech_config.speech_synthesis_voice_name = voice
+        speech_config.set_speech_synthesis_output_format(
+            speechsdk.SpeechSynthesisOutputFormat.Audio24Khz96KBitRateMonoMp3
+        )
+        audio_config = speechsdk.audio.AudioOutputConfig(filename=temp_path)
+        synthesizer = speechsdk.SpeechSynthesizer(
+            speech_config=speech_config,
+            audio_config=audio_config,
+        )
+        bookmark_offsets = {}
+        synthesizer.bookmark_reached.connect(
+            lambda event: bookmark_offsets.__setitem__(event.text, event.audio_offset)
+        )
+        retryable_errors = {
+            speechsdk.CancellationErrorCode.ConnectionFailure,
+            speechsdk.CancellationErrorCode.ServiceError,
+            speechsdk.CancellationErrorCode.ServiceTimeout,
+            speechsdk.CancellationErrorCode.ServiceUnavailable,
+            speechsdk.CancellationErrorCode.TooManyRequests,
+        }
+        for attempt in range(1, 4):
+            bookmark_offsets.clear()
+            result = synthesizer.speak_ssml_async(ssml).get()
+            if result.reason == speechsdk.ResultReason.SynthesizingAudioCompleted:
+                break
+            details = speechsdk.SpeechSynthesisCancellationDetails.from_result(result)
+            detail = details.error_details or str(details.reason)
+            if details.error_code not in retryable_errors or attempt == 3:
+                raise RuntimeError(f"Azure Speech synthesis failed: {detail}")
+            print(
+                f"[⚠️] Azure Speech sementara gagal ({details.error_code}); "
+                f"coba ulang {attempt}/3."
+            )
+            time.sleep(attempt * 2)
+
+        missing_bookmarks = [
+            f"word-{index:05d}"
+            for index in range(len(full_words))
+            if f"word-{index:05d}" not in bookmark_offsets
+        ]
+        if missing_bookmarks:
+            raise RuntimeError(
+                f"Azure Speech returned {len(missing_bookmarks)} missing word timestamps."
+            )
+
+        audio_seconds = MP3(temp_path).info.length
+        if audio_seconds <= 0:
+            raise RuntimeError("Azure Speech returned an invalid or empty MP3.")
+        ordered_offsets = [
+            bookmark_offsets[f"word-{index:05d}"]
+            for index in range(len(full_words))
+        ]
+        synthesizer = None
+        audio_config = None
+        speech_config = None
+        gc.collect()
+        os.replace(temp_path, output_path)
+        temp_path = None
+        return audio_seconds, ordered_offsets
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            synthesizer = None
+            audio_config = None
+            speech_config = None
+            gc.collect()
+            os.remove(temp_path)
+
+
+def _scene_timing_from_boundaries(scenes, boundary_ticks, total_frames, fps):
+    word_pattern = re.compile(r"[^\W_]+(?:[’'-][^\W_]+)*", re.UNICODE)
+    words_per_scene = [
+        word_pattern.findall(scene.get("voiceover_text", ""))
+        for scene in scenes
+    ]
+    word_count = sum(len(words) for words in words_per_scene)
+    if word_count != len(boundary_ticks):
+        raise ValueError(
+            "Azure word timestamps must match the ordered script word count."
+        )
+    if not scenes or not boundary_ticks:
+        raise ValueError("Script scenes and Azure word timestamps cannot be empty.")
+
+    boundary_frames = [
+        min(total_frames, max(0, round(ticks * fps / 10_000_000)))
+        for ticks in boundary_ticks
+    ]
+    scene_word_starts = []
+    cursor = 0
+    for words in words_per_scene:
+        scene_word_starts.append(cursor)
+        cursor += len(words)
+
+    scene_timings = []
+    for scene_index, (scene, words, first_word_index) in enumerate(
+        zip(scenes, words_per_scene, scene_word_starts)
+    ):
+        start_frame = (
+            0 if scene_index == 0 else boundary_frames[first_word_index]
+        )
+        end_frame = (
+            boundary_frames[scene_word_starts[scene_index + 1]]
+            if scene_index + 1 < len(scenes)
+            else total_frames
+        )
+        end_frame = min(total_frames, max(start_frame + 1, end_frame))
+        duration_frames = end_frame - start_frame
+        word_timings = []
+
+        for word_index, word in enumerate(words):
+            absolute_start = boundary_frames[first_word_index + word_index]
+            if first_word_index + word_index + 1 < len(boundary_frames):
+                absolute_end = boundary_frames[first_word_index + word_index + 1]
+            else:
+                absolute_end = total_frames
+            relative_start = min(duration_frames - 1, max(0, absolute_start - start_frame))
+            relative_end = min(
+                duration_frames,
+                max(relative_start + 1, absolute_end - start_frame),
+            )
+            word_timings.append({
+                "word": word,
+                "start_frame": relative_start,
+                "end_frame": relative_end,
+            })
+
+        scene_timings.append((start_frame, duration_frames, word_timings))
+    return scene_timings
+
+
+def generate_scene_voiceovers(
+    script_data, fps=30, min_duration_seconds=90, max_duration_seconds=120
+):
+    print("\n[🎙️] Mengirim full_tts_script ke Azure AI Speech...")
+    voiceover_path = os.path.join(REMOTION_DIR, "public", "voiceover.mp3")
+    pending_path = f"{voiceover_path}.pending.mp3"
+    os.makedirs(os.path.dirname(voiceover_path), exist_ok=True)
+    try:
+        audio_seconds, boundary_ticks = _synthesize_tts_file(
+            script_data, pending_path
+        )
+        total_frames = math.ceil(audio_seconds * fps)
+        min_frames = math.ceil(min_duration_seconds * fps)
+        max_frames = math.floor(max_duration_seconds * fps)
+        if not min_frames <= total_frames <= max_frames:
+            raise ValueError(
+                f"Azure voiceover duration is {audio_seconds:.2f}s; expected "
+                f"{min_duration_seconds}-{max_duration_seconds}s. Adjust the script and retry."
+            )
+        os.replace(pending_path, voiceover_path)
+    finally:
+        if os.path.exists(pending_path):
+            os.remove(pending_path)
+
+    scenes = script_data["scenes"]
+    scene_timings = _scene_timing_from_boundaries(
+        scenes,
+        boundary_ticks,
+        total_frames,
+        fps,
+    )
+    for scene, (start_frame, duration_frames, word_timings) in zip(
+        scenes, scene_timings
+    ):
+        scene["audio_file"] = "voiceover.mp3"
+        scene["audio_duration_seconds"] = round(duration_frames / fps, 2)
+        scene["start_frame"] = start_frame
+        scene["duration_frames"] = duration_frames
+        scene["word_timings"] = word_timings
+        print(
+            f"    • Scene {scene['scene_id']}: timing Azure "
+            f"{duration_frames} frame, {len(scene['word_timings'])} kata"
+        )
+
+    script_data["total_frames"] = total_frames
+    script_data["audio_sync_mode"] = "azure_bookmark_word_boundaries"
+    script_data["word_timings_are_estimated"] = False
+    script_data["voiceover_file"] = "voiceover.mp3"
+    print(
+        f"[✅] Voiceover Azure tersimpan di {voiceover_path}. "
+        f"Durasi: {audio_seconds:.2f}s ({total_frames} frame)."
+    )
+    return script_data
+
+def render_final_video(project_id):
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    output_filename = f"{project_id}.mp4"
+    output_path = os.path.join(OUTPUT_DIR, output_filename)
+    render_cmd = f'npx remotion render src/index.ts MainVideo "{output_path}" --codec=h264 --concurrency=1'
+    print(f"\n[🎬] Memulai proses rendering video ke: {output_path}")
+    print("Mohon tunggu sebentar...")
+    subprocess.run(render_cmd, cwd=REMOTION_DIR, shell=True, check=True)
+    return output_path
+
+def capture_preview_frames(total_frames, scenes=None):
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    for old_png in glob.glob(os.path.join(PREVIEW_DIR, "frame_*.png")):
+        os.remove(old_png)
+    total_frames = max(1, total_frames)
+    sample_frames = set()
+    if scenes:
+        sample_frames.update(
+            min(total_frames - 1, scene["start_frame"] + scene["duration_frames"] // 2)
+            for scene in scenes
+        )
+        sample_frames.add(0)
+        intro_scene = next(
+            (s for s in scenes if s.get("scene_role") == "cio_intro"), None
+        )
+        if intro_scene:
+            sample_frames.add(
+                min(
+                    total_frames - 1,
+                    intro_scene["start_frame"]
+                    + min(30, max(10, intro_scene["duration_frames"] // 3)),
+                )
+            )
+        if scenes[-1].get("scene_role") == "audience_cta":
+            sample_frames.add(
+                min(
+                    total_frames - 1,
+                    scenes[-1]["start_frame"] + scenes[-1]["duration_frames"] - 1,
+                )
+            )
+    else:
+        sample_frames.update({
+            min(total_frames - 1, 25),
+            min(total_frames - 1, total_frames // 4),
+            min(total_frames - 1, total_frames // 2),
+            min(total_frames - 1, (3 * total_frames) // 4),
+            max(0, total_frames - 1),
+        })
+    sample_frames = sorted(sample_frames)
+    still_paths = []
+    for f_idx in sample_frames:
+        still_path = os.path.join(PREVIEW_DIR, f"frame_{f_idx}.png")
+        still_cmd = f'npx remotion still src/index.ts MainVideo "{still_path}" --frame={f_idx}'
+        subprocess.run(still_cmd, cwd=REMOTION_DIR, shell=True, check=True)
+        still_paths.append(still_path)
+    return sample_frames, still_paths
+
+def run_tts_only():
+    brief = load_workspace_json("01_brief.json") if os.path.exists(os.path.join(WORK_DIR, "01_brief.json")) else {}
+    script_data = load_workspace_json("04_script.json")
+    constraints = brief.get("technical_constraints", {})
+    synced = generate_scene_voiceovers(
+        script_data,
+        fps=constraints.get("fps", 30),
+        min_duration_seconds=constraints.get("min_duration_seconds", 90),
+        max_duration_seconds=constraints.get("max_duration_seconds", 120),
+    )
+    save_workspace("04_script.json", synced)
+    return synced
+
+def run_render_only():
+    brief = load_workspace_json("01_brief.json")
+    return render_final_video(brief["project_metadata"]["project_id"])
+
+def run_preview_only():
+    script_data = load_workspace_json("04_script.json")
+    sample_frames, still_paths = capture_preview_frames(
+        script_data.get("total_frames", 2400), script_data.get("scenes")
+    )
+    print(f"[🖼️] Frame preview tersimpan ({sample_frames}): {still_paths}")
+    return sample_frames, still_paths
+
+def start_production(topic):
+    print("==========================================")
+    print("🚀 XENTRA PROJECT MEMULAI PRODUKSI REELS")
+    print(f"📌 Topik: {topic}")
+    print("==========================================")
+
+    # ══════════════════════════════════════════════════════
+    # STEP 1 ➜ Zulfi (CIO) — Brief & Spesifikasi Teknis
+    # ══════════════════════════════════════════════════════
+    zulfi_out = run_employee(
+        "Zulfi (CIO)", 
+        "01_zulfi_cio.md", 
+        f"Buatkan brief proyek video pendek untuk topik berikut: {topic}"
+    )
+    save_workspace("01_brief.json", zulfi_out)
+
+    # ══════════════════════════════════════════════════════
+    # STEP 2 ➜ Nadia (Content Researcher & Fact-Checker)
+    #   Input: 01_brief.json
+    # ══════════════════════════════════════════════════════
+    nadia_out = run_employee(
+        "Nadia (Riset & Fact-Checker)",
+        "02_nadia_researcher.md",
+        f"Brief CIO:\n{json.dumps(zulfi_out, ensure_ascii=False)}"
+    )
+    save_workspace("02_research.json", nadia_out)
+
+    # ══════════════════════════════════════════════════════
+    # STEP 3 ➜ Zibyan (Kadep Kreatif — 2.5D Design System)
+    #   Input: 01_brief.json, 02_research.json
+    # ══════════════════════════════════════════════════════
+    zibyan_out = run_employee(
+        "Zibyan (Kadep Kreatif)", 
+        "03_zibyan_kadep.md", 
+        f"Berikut arahan dari CIO:\n{json.dumps(zulfi_out, ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}"
+    )
+    save_workspace("03_concept.json", zibyan_out)
+
+    # ══════════════════════════════════════════════════════
+    # STEP 4 ➜ Hafidatus (Scriptwriter) + TTS Voiceover
+    #   Input: 01_brief.json, 02_research.json, 03_concept.json
+    # ══════════════════════════════════════════════════════
+    hafidatus_out = run_employee(
+        "Hafidatus (Produser Naskah)", 
+        "04_hafidatus_script.md", 
+        f"Brief CIO:\n{json.dumps(zulfi_out, ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nKonsep Kreatif Zibyan:\n{json.dumps(zibyan_out, ensure_ascii=False)}"
+    )
+    technical_constraints = zulfi_out.get("technical_constraints", {})
+    fps = technical_constraints.get("fps", 30)
+    hafidatus_out = generate_scene_voiceovers(
+        hafidatus_out,
+        fps=fps,
+        min_duration_seconds=technical_constraints.get("min_duration_seconds", 90),
+        max_duration_seconds=technical_constraints.get("max_duration_seconds", 120),
+    )
+    save_workspace("04_script.json", hafidatus_out)
+
+    available_sfx = (
+        sorted([f"sfx/{f}" for f in os.listdir(PUBLIC_SFX_DIR) if f.endswith((".wav", ".mp3"))])
+        if os.path.isdir(PUBLIC_SFX_DIR)
+        else []
+    )
+    available_mascot = (
+        sorted([f"mascot/{f}" for f in os.listdir(PUBLIC_MASCOT_DIR) if f.endswith((".png", ".jpg", ".svg"))])
+        if os.path.isdir(PUBLIC_MASCOT_DIR)
+        else []
+    )
+
+    # ══════════════════════════════════════════════════════
+    # STEP 5 ➜ Sofi (Storyboard 2.5D Berlapis & SVG)
+    #   Input: 03_concept.json (design_system), 02_research.json, 04_script.json, aset maskot & sfx
+    # ══════════════════════════════════════════════════════
+    sofi_out = run_employee(
+        "Sofi (Desainer Storyboard 2.5D)", 
+        "05_sofi_storyboard.md", 
+        f"Sistem Desain Zibyan:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nNaskah Scene Hafidatus (sudah disinkronkan dengan durasi audio):\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}\n\nAset Maskot Tersedia di public/mascot/: {json.dumps(available_mascot, ensure_ascii=False)}\nAset SFX Tersedia di public/sfx/: {json.dumps(available_sfx, ensure_ascii=False)}"
+    )
+    save_workspace("05_storyboard.json", sofi_out)
+
+    # ══════════════════════════════════════════════════════
+    # STEP 6 ➜ Dimas (Audio & Sound Designer)
+    #   Input: 04_script.json (scenes + word_timings), 05_storyboard.json, daftar SFX
+    # ══════════════════════════════════════════════════════
+    dimas_out = run_employee(
+        "Dimas (Sound Designer)",
+        "06_dimas_sound.md",
+        f"Naskah & Timing Scene:\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}\n\nBlueprint 2.5D Sofi:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\nAset SFX Tersedia:\n{json.dumps(available_sfx, ensure_ascii=False)}"
+    )
+    save_workspace("06_sound_design.json", dimas_out)
+
+    # ══════════════════════════════════════════════════════
+    # STEP 7 ➜ Reza (Motion Coder 2.5D — MainVideo.tsx)
+    #   Input: 03_concept.json, 04_script.json, 05_storyboard.json, 06_sound_design.json
+    # ══════════════════════════════════════════════════════
+    reza_code = run_employee(
+        "Reza (Motion Coder 2.5D)", 
+        "07_reza_coder.md", 
+        f"Design System 2.5D:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\nScript & Word Timings (tersimpan di workspace/04_script.json):\n{json.dumps(hafidatus_out, ensure_ascii=False)}\n\nScenes Blueprint Berlapis:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\nSound Design Dimas:\n{json.dumps(dimas_out, ensure_ascii=False)}\n\nCatatan Aset Audio & Maskot: Semua file audio per scene sudah tersedia di remotion_project/public/audio/, SFX tersedia di remotion_project/public/sfx/ ({', '.join(available_sfx)}), dan aset maskot Zulfi tersedia di remotion_project/public/mascot/ ({', '.join(available_mascot)}). Komponen maskot siap pakai tersedia di './components/ZulfiMascot' (ZulfiWatermark, ZulfiIntroScene). Terapkan parallax CSS 2.5D (perspective, translate, scale), slow zoom/pan, camera-shake ringan pada stempel poin penting, tanpa Three.js/WebGL agar aman untuk RAM 6GB. Jika mengimpor JSON script, gunakan path '../../workspace/04_script.json'.",
+        expect_json=False
+    )
+    save_workspace("07_draft_MainVideo.tsx", reza_code)
+
+    # ══════════════════════════════════════════════════════
+    # STEP 8 ➜ Bima (Code QC & Render Engineer — RAM 6GB Safe)
+    #   Input: 07_draft_MainVideo.tsx, 04_script.json, daftar SFX & Maskot
+    # ══════════════════════════════════════════════════════
+    bima_out = run_employee(
+        "Bima (QC & Render)", 
+        "08_bima_qc.md", 
+        f"Audit dan perbaiki kode MainVideo.tsx berikut ini:\n\n{reza_code}\n\nData Script Referensi (workspace/04_script.json):\n{json.dumps({'total_frames': hafidatus_out.get('total_frames'), 'scenes': [{'scene_id': s['scene_id'], 'scene_role': s.get('scene_role'), 'start_frame': s['start_frame'], 'duration_frames': s['duration_frames'], 'audio_file': s['audio_file']} for s in hafidatus_out['scenes']]}, ensure_ascii=False)}\n\nDaftar file SFX tersedia: {json.dumps(available_sfx, ensure_ascii=False)}\nDaftar file Maskot tersedia: {json.dumps(available_mascot, ensure_ascii=False)}",
+        expect_json=True
+    )
+    save_workspace("08_qc_report.json", bima_out)
+
+    # ══════════════════════════════════════════════════════
+    # RENDER — Pasang kode final & jalankan Remotion CLI (--concurrency=1)
+    # ══════════════════════════════════════════════════════
+    target_tsx = os.path.join(REMOTION_DIR, "src", "MainVideo.tsx")
+    with open(target_tsx, "w", encoding="utf-8") as f:
+        f.write(bima_out["clean_tsx_code"])
+    print(f"\n[💾] Kode final MainVideo.tsx berhasil dipasang di proyek Remotion.")
+
+    output_path = render_final_video(zulfi_out["project_metadata"]["project_id"])
+
+    # ══════════════════════════════════════════════════════
+    # STEP 9 ➜ Tara (Visual QA / Post-Render Reviewer)
+    #   Input: 6 Frame hasil render, 05_storyboard.json, 04_script.json
+    # ══════════════════════════════════════════════════════
+    sample_frames, still_paths = capture_preview_frames(
+        hafidatus_out.get("total_frames", 2400), hafidatus_out.get("scenes")
+    )
+
+    tara_out = run_employee(
+        "Tara (Visual QA)",
+        "09_tara_visual_qa.md",
+        f"Periksa {len(sample_frames)} frame hasil render berikut (frame {sample_frames}), termasuk satu frame dari tiap scene, terhadap storyboard 2.5D dan script. Verifikasi keselarasan visual, komposisi safe zone, serta keterbacaan subtitle.\n\nStoryboard:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\nScript:\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}",
+        expect_json=True,
+        image_paths=still_paths,
+    )
+    save_workspace("09_visual_qa.json", tara_out)
+
+    # ══════════════════════════════════════════════════════
+    # STEP 10 ➜ Kevin (Social Media & Packaging Strategist)
+    #   Input: 01_brief.json, 03_concept.json, 04_script.json
+    # ══════════════════════════════════════════════════════
+    kevin_out = run_employee(
+        "Kevin (Social Media Pack)",
+        "10_kevin_social.md",
+        f"Brief CIO:\n{json.dumps(zulfi_out, ensure_ascii=False)}\n\nKonsep Zibyan:\n{json.dumps(zibyan_out, ensure_ascii=False)}\n\nScript Hafidatus:\n{json.dumps(hafidatus_out['full_tts_script'], ensure_ascii=False)}"
+    )
+    save_workspace("10_publish_pack.json", kevin_out)
+    
+    print("\n==========================================")
+    print(f"🎉 SELESAI! Video siap upload tersedia di:\n{output_path}")
+    print(f"📦 Paket caption & thumbnail tersimpan di: workspace/10_publish_pack.json")
+    print("==========================================")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Xentra Project 2.5D Video Production Pipeline")
+    parser.add_argument("topic", nargs="?", help="Topik video pendek untuk mode full Gemini API")
+    parser.add_argument(
+        "--tts-only",
+        action="store_true",
+        help="Generate public/voiceover.mp3 and Azure bookmark-aligned scene captions",
+    )
+    parser.add_argument("--render", action="store_true", help="Render video final ke output/<project_id>.mp4 (--concurrency=1)")
+    parser.add_argument("--preview", action="store_true", help="Ambil frame preview per scene ke workspace/preview_frames/")
+    args = parser.parse_args()
+
+    if args.tts_only:
+        run_tts_only()
+    elif args.render:
+        run_render_only()
+    elif args.preview:
+        run_preview_only()
+    else:
+        ide_video = args.topic or input("Masukkan ide/topik video pendek hari ini: ")
+        start_production(ide_video)

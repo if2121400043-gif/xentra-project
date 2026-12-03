@@ -1,0 +1,1171 @@
+{
+  "total_frames": 2828,
+  "audio_sync_mode": "azure_bookmark_word_boundaries",
+  "full_tts_script": "Coba gelitik ketiakmu sekarang... kok tetap hambar? Tenang, Zulfi dari Xentra bongkar rahasianya. Banyak yang kira, ini karena tekanan tangan kita kurang kuat saja. Padahal, sejak dulu Aristotle dan Darwin menduga kuncinya ada pada kejutan. Tahun 1998, ahli saraf Blakemore memindai otak relawan memakai alat fMRI. Hasilnya mengejutkan, area perasa kulit langsung meredup saat menyentuh diri sendiri. Biang keroknya adalah otak kecil yang mengirim salinan perintah bernama efference copy. Mirip aplikasi chat, kalau kamu sendiri yang mengetik, kamu nggak bakal kaget. Untuk membuktikannya, peneliti membuat robot penggelitik yang dikendalikan langsung oleh tangan relawan. Begitu robot diberi jeda dua ratus milidetik, prediksinya meleset dan geli muncul. Uniknya, usapan super ringan bernama knismesis justru tetap terasa di kulit kita. Sebaliknya, geli tawa atau gargalesis bisa memicu tawa dan refleks menghindar. Studi delapan puluh empat orang menemukan, senyum bisa muncul bersama rasa tak nyaman. Dalam kondisi khusus, prediksi diri yang terganggu bisa membuat sentuhan terasa lebih geli. Singkatnya, otak meredam sentuhanmu supaya selalu siaga menghadapi sentuhan kejutan dari luar. Menurutmu bagian mana paling geli, dan misteri tubuh apa lagi kita bahas?",
+  "scenes": [
+    {
+      "scene_id": 1,
+      "scene_role": "hook",
+      "start_frame": 0,
+      "duration_frames": 132,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Coba gelitik ketiakmu sekarang... kok tetap hambar?",
+      "tts_phonetic_text": "Coba gelitik ketiakmu sekarang... kok tetap hambar?",
+      "on_screen_headline": "KOK NGGAK GELI?!",
+      "on_screen_subtext": "Tangan Sendiri Gagal Bereaksi",
+      "highlight_keyword": "geli",
+      "sfx_cue": "glitch",
+      "visual_direction": "Hook-First detik 0 di ruang santai berperspektif 2.5D: tangan mencoba menggelitik rusuk tetapi sensor gelombang merah memblokir sinyal ditemani zulfi_kaget.png.",
+      "audio_duration_seconds": 4.4,
+      "word_timings": [
+        {
+          "word": "Coba",
+          "start_frame": 2,
+          "end_frame": 13
+        },
+        {
+          "word": "gelitik",
+          "start_frame": 13,
+          "end_frame": 26
+        },
+        {
+          "word": "ketiakmu",
+          "start_frame": 26,
+          "end_frame": 41
+        },
+        {
+          "word": "sekarang",
+          "start_frame": 41,
+          "end_frame": 80
+        },
+        {
+          "word": "kok",
+          "start_frame": 80,
+          "end_frame": 88
+        },
+        {
+          "word": "tetap",
+          "start_frame": 88,
+          "end_frame": 96
+        },
+        {
+          "word": "hambar",
+          "start_frame": 96,
+          "end_frame": 132
+        }
+      ]
+    },
+    {
+      "scene_id": 2,
+      "scene_role": "cio_intro",
+      "start_frame": 132,
+      "duration_frames": 118,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Tenang, Zulfi dari Xentra bongkar rahasianya.",
+      "tts_phonetic_text": "Tenang, Zulfi dari Zentra bongkar rahasianya.",
+      "on_screen_headline": "BIAR ZULFI BONGKAR!",
+      "on_screen_subtext": "Xentra Project",
+      "highlight_keyword": "Zulfi",
+      "sfx_cue": "pop",
+      "visual_direction": "Panggung studio kayu 2.5D penuh: zulfi_mikir.png muncul membetulkan kacamata dengan spanduk BIAR ZULFI BONGKAR! lalu menyusut ke watermark pojok kanan atas.",
+      "audio_duration_seconds": 3.93,
+      "word_timings": [
+        {
+          "word": "Tenang",
+          "start_frame": 0,
+          "end_frame": 17
+        },
+        {
+          "word": "Zulfi",
+          "start_frame": 17,
+          "end_frame": 46
+        },
+        {
+          "word": "dari",
+          "start_frame": 46,
+          "end_frame": 53
+        },
+        {
+          "word": "Xentra",
+          "start_frame": 53,
+          "end_frame": 64
+        },
+        {
+          "word": "bongkar",
+          "start_frame": 64,
+          "end_frame": 76
+        },
+        {
+          "word": "rahasianya",
+          "start_frame": 76,
+          "end_frame": 118
+        }
+      ]
+    },
+    {
+      "scene_id": 3,
+      "scene_role": "content",
+      "start_frame": 250,
+      "duration_frames": 150,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Banyak yang kira, ini karena tekanan tangan kita kurang kuat saja.",
+      "tts_phonetic_text": "Banyak yang kira, ini karena tekanan tangan kita kurang kuat saja.",
+      "on_screen_headline": "BUKAN SOAL TENAGA",
+      "on_screen_subtext": "Sentuhan Pelan Orang Lebih Geli",
+      "highlight_keyword": "kuat",
+      "sfx_cue": "glitch",
+      "visual_direction": "Close-up alat ukur tekanan gaya pegas patah di meja lab, dibanting stempel BUKAN SOAL TENAGA.",
+      "audio_duration_seconds": 5.0,
+      "word_timings": [
+        {
+          "word": "Banyak",
+          "start_frame": 0,
+          "end_frame": 14
+        },
+        {
+          "word": "yang",
+          "start_frame": 14,
+          "end_frame": 20
+        },
+        {
+          "word": "kira",
+          "start_frame": 20,
+          "end_frame": 34
+        },
+        {
+          "word": "ini",
+          "start_frame": 34,
+          "end_frame": 58
+        },
+        {
+          "word": "karena",
+          "start_frame": 58,
+          "end_frame": 68
+        },
+        {
+          "word": "tekanan",
+          "start_frame": 68,
+          "end_frame": 80
+        },
+        {
+          "word": "tangan",
+          "start_frame": 80,
+          "end_frame": 91
+        },
+        {
+          "word": "kita",
+          "start_frame": 91,
+          "end_frame": 100
+        },
+        {
+          "word": "kurang",
+          "start_frame": 100,
+          "end_frame": 109
+        },
+        {
+          "word": "kuat",
+          "start_frame": 109,
+          "end_frame": 117
+        },
+        {
+          "word": "saja",
+          "start_frame": 117,
+          "end_frame": 150
+        }
+      ]
+    },
+    {
+      "scene_id": 4,
+      "scene_role": "content",
+      "start_frame": 400,
+      "duration_frames": 181,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Padahal, sejak dulu Aristotle dan Darwin menduga kuncinya ada pada kejutan.",
+      "tts_phonetic_text": "Padahal, sejak dulu Aristoteles dan Darwin menduga kuncinya ada pada kejutan.",
+      "on_screen_headline": "SYARAT WAJIB: KEJUTAN",
+      "on_screen_subtext": "Otak Tak Bisa Mengejutkan Diri",
+      "highlight_keyword": "kejutan",
+      "sfx_cue": "ding",
+      "visual_direction": "Split-screen klasik Aristotle dan Charles Darwin di atas perpustakaan kayu kuno dengan stempel SYARAT WAJIB: KEJUTAN.",
+      "audio_duration_seconds": 6.03,
+      "word_timings": [
+        {
+          "word": "Padahal",
+          "start_frame": 0,
+          "end_frame": 23
+        },
+        {
+          "word": "sejak",
+          "start_frame": 23,
+          "end_frame": 49
+        },
+        {
+          "word": "dulu",
+          "start_frame": 49,
+          "end_frame": 57
+        },
+        {
+          "word": "Aristotle",
+          "start_frame": 57,
+          "end_frame": 82
+        },
+        {
+          "word": "dan",
+          "start_frame": 82,
+          "end_frame": 89
+        },
+        {
+          "word": "Darwin",
+          "start_frame": 89,
+          "end_frame": 100
+        },
+        {
+          "word": "menduga",
+          "start_frame": 100,
+          "end_frame": 110
+        },
+        {
+          "word": "kuncinya",
+          "start_frame": 110,
+          "end_frame": 128
+        },
+        {
+          "word": "ada",
+          "start_frame": 128,
+          "end_frame": 137
+        },
+        {
+          "word": "pada",
+          "start_frame": 137,
+          "end_frame": 144
+        },
+        {
+          "word": "kejutan",
+          "start_frame": 144,
+          "end_frame": 181
+        }
+      ]
+    },
+    {
+      "scene_id": 5,
+      "scene_role": "content",
+      "start_frame": 581,
+      "duration_frames": 240,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Tahun 1998, ahli saraf Blakemore memindai otak relawan memakai alat fMRI.",
+      "tts_phonetic_text": "Tahun 1998, ahli saraf Blakmur memindai otak relawan memakai alat efemarai.",
+      "on_screen_headline": "PEMINDAIAN OTAK 1998",
+      "on_screen_subtext": "Riset Sarah-Jayne Blakemore dkk.",
+      "highlight_keyword": "fMRI",
+      "sfx_cue": "pop",
+      "visual_direction": "Lantai perspektif klinik neurosains 2.5D lengkap dengan mesin pemindai fMRI menyala biru dan zulfi_mikir.png mengamati.",
+      "audio_duration_seconds": 8.0,
+      "word_timings": [
+        {
+          "word": "Tahun",
+          "start_frame": 0,
+          "end_frame": 13
+        },
+        {
+          "word": "1998",
+          "start_frame": 13,
+          "end_frame": 25
+        },
+        {
+          "word": "ahli",
+          "start_frame": 25,
+          "end_frame": 112
+        },
+        {
+          "word": "saraf",
+          "start_frame": 112,
+          "end_frame": 122
+        },
+        {
+          "word": "Blakemore",
+          "start_frame": 122,
+          "end_frame": 136
+        },
+        {
+          "word": "memindai",
+          "start_frame": 136,
+          "end_frame": 150
+        },
+        {
+          "word": "otak",
+          "start_frame": 150,
+          "end_frame": 160
+        },
+        {
+          "word": "relawan",
+          "start_frame": 160,
+          "end_frame": 174
+        },
+        {
+          "word": "memakai",
+          "start_frame": 174,
+          "end_frame": 187
+        },
+        {
+          "word": "alat",
+          "start_frame": 187,
+          "end_frame": 198
+        },
+        {
+          "word": "fMRI",
+          "start_frame": 198,
+          "end_frame": 240
+        }
+      ]
+    },
+    {
+      "scene_id": 6,
+      "scene_role": "content",
+      "start_frame": 821,
+      "duration_frames": 176,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Hasilnya mengejutkan, area perasa kulit langsung meredup saat menyentuh diri sendiri.",
+      "tts_phonetic_text": "Hasilnya mengejutkan, area perasa kulit langsung meredup saat menyentuh diri sendiri.",
+      "on_screen_headline": "RESPON KULIT MEREDUP",
+      "on_screen_subtext": "Korteks Somatosensorik Menahan Sinyal",
+      "highlight_keyword": "meredup",
+      "sfx_cue": "ding",
+      "visual_direction": "Split-screen perbandingan otak: sentuhan orang lain menyala merah terang, sentuhan diri sendiri meredup dingin.",
+      "audio_duration_seconds": 5.87,
+      "word_timings": [
+        {
+          "word": "Hasilnya",
+          "start_frame": 0,
+          "end_frame": 18
+        },
+        {
+          "word": "mengejutkan",
+          "start_frame": 18,
+          "end_frame": 42
+        },
+        {
+          "word": "area",
+          "start_frame": 42,
+          "end_frame": 68
+        },
+        {
+          "word": "perasa",
+          "start_frame": 68,
+          "end_frame": 79
+        },
+        {
+          "word": "kulit",
+          "start_frame": 79,
+          "end_frame": 87
+        },
+        {
+          "word": "langsung",
+          "start_frame": 87,
+          "end_frame": 100
+        },
+        {
+          "word": "meredup",
+          "start_frame": 100,
+          "end_frame": 113
+        },
+        {
+          "word": "saat",
+          "start_frame": 113,
+          "end_frame": 122
+        },
+        {
+          "word": "menyentuh",
+          "start_frame": 122,
+          "end_frame": 134
+        },
+        {
+          "word": "diri",
+          "start_frame": 134,
+          "end_frame": 141
+        },
+        {
+          "word": "sendiri",
+          "start_frame": 141,
+          "end_frame": 176
+        }
+      ]
+    },
+    {
+      "scene_id": 7,
+      "scene_role": "content",
+      "start_frame": 997,
+      "duration_frames": 165,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Biang keroknya adalah otak kecil yang mengirim salinan perintah bernama efference copy.",
+      "tts_phonetic_text": "Biang keroknya adalah otak kecil yang mengirim salinan perintah bernama eferens kopi.",
+      "on_screen_headline": "OTAK KECIL MEMPREDIKSI",
+      "on_screen_subtext": "Salinan Motorik Efference Copy",
+      "highlight_keyword": "efference",
+      "sfx_cue": "click",
+      "visual_direction": "Panggung dalam pusat kendali otak 2.5D: Cerebellum (otak kecil) menembakkan paket sinyal EFFERENCE COPY menuju area kulit.",
+      "audio_duration_seconds": 5.5,
+      "word_timings": [
+        {
+          "word": "Biang",
+          "start_frame": 0,
+          "end_frame": 12
+        },
+        {
+          "word": "keroknya",
+          "start_frame": 12,
+          "end_frame": 26
+        },
+        {
+          "word": "adalah",
+          "start_frame": 26,
+          "end_frame": 37
+        },
+        {
+          "word": "otak",
+          "start_frame": 37,
+          "end_frame": 45
+        },
+        {
+          "word": "kecil",
+          "start_frame": 45,
+          "end_frame": 57
+        },
+        {
+          "word": "yang",
+          "start_frame": 57,
+          "end_frame": 64
+        },
+        {
+          "word": "mengirim",
+          "start_frame": 64,
+          "end_frame": 75
+        },
+        {
+          "word": "salinan",
+          "start_frame": 75,
+          "end_frame": 88
+        },
+        {
+          "word": "perintah",
+          "start_frame": 88,
+          "end_frame": 103
+        },
+        {
+          "word": "bernama",
+          "start_frame": 103,
+          "end_frame": 115
+        },
+        {
+          "word": "efference",
+          "start_frame": 115,
+          "end_frame": 131
+        },
+        {
+          "word": "copy",
+          "start_frame": 131,
+          "end_frame": 165
+        }
+      ]
+    },
+    {
+      "scene_id": 8,
+      "scene_role": "content",
+      "start_frame": 1162,
+      "duration_frames": 185,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Mirip aplikasi chat, kalau kamu sendiri yang mengetik, kamu nggak bakal kaget.",
+      "tts_phonetic_text": "Mirip aplikasi cet, kalau kamu sendiri yang mengetik, kamu enggak bakal kaget.",
+      "on_screen_headline": "SUDAH DITEBAK DULUAN",
+      "on_screen_subtext": "Pesan Terkirim Tidak Bikin Kaget",
+      "highlight_keyword": "kaget",
+      "sfx_cue": "pop",
+      "visual_direction": "Close-up layar smartphone raksasa di meja: gelembung chat biru yang diketik sendiri tidak membunyikan alarm notifikasi.",
+      "audio_duration_seconds": 6.17,
+      "word_timings": [
+        {
+          "word": "Mirip",
+          "start_frame": 0,
+          "end_frame": 13
+        },
+        {
+          "word": "aplikasi",
+          "start_frame": 13,
+          "end_frame": 31
+        },
+        {
+          "word": "chat",
+          "start_frame": 31,
+          "end_frame": 44
+        },
+        {
+          "word": "kalau",
+          "start_frame": 44,
+          "end_frame": 67
+        },
+        {
+          "word": "kamu",
+          "start_frame": 67,
+          "end_frame": 77
+        },
+        {
+          "word": "sendiri",
+          "start_frame": 77,
+          "end_frame": 91
+        },
+        {
+          "word": "yang",
+          "start_frame": 91,
+          "end_frame": 96
+        },
+        {
+          "word": "mengetik",
+          "start_frame": 96,
+          "end_frame": 113
+        },
+        {
+          "word": "kamu",
+          "start_frame": 113,
+          "end_frame": 135
+        },
+        {
+          "word": "nggak",
+          "start_frame": 135,
+          "end_frame": 142
+        },
+        {
+          "word": "bakal",
+          "start_frame": 142,
+          "end_frame": 151
+        },
+        {
+          "word": "kaget",
+          "start_frame": 151,
+          "end_frame": 185
+        }
+      ]
+    },
+    {
+      "scene_id": 9,
+      "scene_role": "content",
+      "start_frame": 1347,
+      "duration_frames": 201,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Untuk membuktikannya, peneliti membuat robot penggelitik yang dikendalikan langsung oleh tangan relawan.",
+      "tts_phonetic_text": "Untuk membuktikannya, peneliti membuat robot penggelitik yang dikendalikan langsung oleh tangan relawan.",
+      "on_screen_headline": "EKSPERIMEN ROBOT GELI",
+      "on_screen_subtext": "Kendali Tangan Kiri ke Kanan",
+      "highlight_keyword": "robot",
+      "sfx_cue": "click",
+      "visual_direction": "Meja eksperimen lab perspektif: tangan kiri memegang tuas kendali menggerakkan lengan robot bulu ke telapak tangan kanan.",
+      "audio_duration_seconds": 6.7,
+      "word_timings": [
+        {
+          "word": "Untuk",
+          "start_frame": 0,
+          "end_frame": 11
+        },
+        {
+          "word": "membuktikannya",
+          "start_frame": 11,
+          "end_frame": 41
+        },
+        {
+          "word": "peneliti",
+          "start_frame": 41,
+          "end_frame": 70
+        },
+        {
+          "word": "membuat",
+          "start_frame": 70,
+          "end_frame": 81
+        },
+        {
+          "word": "robot",
+          "start_frame": 81,
+          "end_frame": 91
+        },
+        {
+          "word": "penggelitik",
+          "start_frame": 91,
+          "end_frame": 109
+        },
+        {
+          "word": "yang",
+          "start_frame": 109,
+          "end_frame": 114
+        },
+        {
+          "word": "dikendalikan",
+          "start_frame": 114,
+          "end_frame": 131
+        },
+        {
+          "word": "langsung",
+          "start_frame": 131,
+          "end_frame": 146
+        },
+        {
+          "word": "oleh",
+          "start_frame": 146,
+          "end_frame": 154
+        },
+        {
+          "word": "tangan",
+          "start_frame": 154,
+          "end_frame": 164
+        },
+        {
+          "word": "relawan",
+          "start_frame": 164,
+          "end_frame": 201
+        }
+      ]
+    },
+    {
+      "scene_id": 10,
+      "scene_role": "content",
+      "start_frame": 1548,
+      "duration_frames": 183,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Begitu robot diberi jeda dua ratus milidetik, prediksinya meleset dan geli muncul.",
+      "tts_phonetic_text": "Begitu robot diberi jeda dua ratus milidetik, prediksinya meleset dan geli muncul.",
+      "on_screen_headline": "JEDA HINGGA 200 MS",
+      "on_screen_subtext": "Prediksi Meleset, Geli Muncul Lagi",
+      "highlight_keyword": "meleset",
+      "sfx_cue": "ding",
+      "visual_direction": "Angka 0–200 ms pada pengatur waktu robot; jeda yang makin panjang membuat sensasi sentuhan terasa lebih menggelitik, ditemani zulfi_kaget.png.",
+      "audio_duration_seconds": 6.1,
+      "word_timings": [
+        {
+          "word": "Begitu",
+          "start_frame": 0,
+          "end_frame": 13
+        },
+        {
+          "word": "robot",
+          "start_frame": 13,
+          "end_frame": 26
+        },
+        {
+          "word": "diberi",
+          "start_frame": 26,
+          "end_frame": 38
+        },
+        {
+          "word": "jeda",
+          "start_frame": 38,
+          "end_frame": 49
+        },
+        {
+          "word": "dua",
+          "start_frame": 49,
+          "end_frame": 56
+        },
+        {
+          "word": "ratus",
+          "start_frame": 56,
+          "end_frame": 66
+        },
+        {
+          "word": "milidetik",
+          "start_frame": 66,
+          "end_frame": 87
+        },
+        {
+          "word": "prediksinya",
+          "start_frame": 87,
+          "end_frame": 119
+        },
+        {
+          "word": "meleset",
+          "start_frame": 119,
+          "end_frame": 134
+        },
+        {
+          "word": "dan",
+          "start_frame": 134,
+          "end_frame": 141
+        },
+        {
+          "word": "geli",
+          "start_frame": 141,
+          "end_frame": 147
+        },
+        {
+          "word": "muncul",
+          "start_frame": 147,
+          "end_frame": 183
+        }
+      ]
+    },
+    {
+      "scene_id": 11,
+      "scene_role": "content",
+      "start_frame": 1731,
+      "duration_frames": 178,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Uniknya, usapan super ringan bernama knismesis justru tetap terasa di kulit kita.",
+      "tts_phonetic_text": "Uniknya, usapan super ringan bernama nismesis justru tetap terasa di kulit kita.",
+      "on_screen_headline": "KNISMESIS TETAP KERASA",
+      "on_screen_subtext": "Usapan Halus Pendeteksi Serangga",
+      "highlight_keyword": "knismesis",
+      "sfx_cue": "pop",
+      "visual_direction": "Split perbandingan Knismesis (bulu halus seperti serangga merayap, radar menyala) vs Gargalesis.",
+      "audio_duration_seconds": 5.93,
+      "word_timings": [
+        {
+          "word": "Uniknya",
+          "start_frame": 0,
+          "end_frame": 21
+        },
+        {
+          "word": "usapan",
+          "start_frame": 21,
+          "end_frame": 50
+        },
+        {
+          "word": "super",
+          "start_frame": 50,
+          "end_frame": 58
+        },
+        {
+          "word": "ringan",
+          "start_frame": 58,
+          "end_frame": 70
+        },
+        {
+          "word": "bernama",
+          "start_frame": 70,
+          "end_frame": 82
+        },
+        {
+          "word": "knismesis",
+          "start_frame": 82,
+          "end_frame": 98
+        },
+        {
+          "word": "justru",
+          "start_frame": 98,
+          "end_frame": 112
+        },
+        {
+          "word": "tetap",
+          "start_frame": 112,
+          "end_frame": 121
+        },
+        {
+          "word": "terasa",
+          "start_frame": 121,
+          "end_frame": 134
+        },
+        {
+          "word": "di",
+          "start_frame": 134,
+          "end_frame": 138
+        },
+        {
+          "word": "kulit",
+          "start_frame": 138,
+          "end_frame": 147
+        },
+        {
+          "word": "kita",
+          "start_frame": 147,
+          "end_frame": 178
+        }
+      ]
+    },
+    {
+      "scene_id": 12,
+      "scene_role": "content",
+      "start_frame": 1909,
+      "duration_frames": 180,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Sebaliknya, geli tawa atau gargalesis bisa memicu tawa dan refleks menghindar.",
+      "tts_phonetic_text": "Sebaliknya, geli tawa atau gargalesis bisa memicu tawa dan refleks menghindar.",
+      "on_screen_headline": "REFLEKS MENGHINDAR",
+      "on_screen_subtext": "Lokasi Geli Berbeda Tiap Orang",
+      "highlight_keyword": "menghindar",
+      "sfx_cue": "ding",
+      "visual_direction": "Siluet tubuh 2.5D menyorot leher, ketiak, rusuk, dan telapak kaki sebagai area yang dalam laporan historis sering disebut geli; tunjukkan refleks menghindar, bukan perlindungan yang pasti.",
+      "audio_duration_seconds": 6.0,
+      "word_timings": [
+        {
+          "word": "Sebaliknya",
+          "start_frame": 0,
+          "end_frame": 29
+        },
+        {
+          "word": "geli",
+          "start_frame": 29,
+          "end_frame": 52
+        },
+        {
+          "word": "tawa",
+          "start_frame": 52,
+          "end_frame": 63
+        },
+        {
+          "word": "atau",
+          "start_frame": 63,
+          "end_frame": 72
+        },
+        {
+          "word": "gargalesis",
+          "start_frame": 72,
+          "end_frame": 92
+        },
+        {
+          "word": "bisa",
+          "start_frame": 92,
+          "end_frame": 99
+        },
+        {
+          "word": "memicu",
+          "start_frame": 99,
+          "end_frame": 110
+        },
+        {
+          "word": "tawa",
+          "start_frame": 110,
+          "end_frame": 122
+        },
+        {
+          "word": "dan",
+          "start_frame": 122,
+          "end_frame": 129
+        },
+        {
+          "word": "refleks",
+          "start_frame": 129,
+          "end_frame": 143
+        },
+        {
+          "word": "menghindar",
+          "start_frame": 143,
+          "end_frame": 180
+        }
+      ]
+    },
+    {
+      "scene_id": 13,
+      "scene_role": "content",
+      "start_frame": 2089,
+      "duration_frames": 183,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Studi delapan puluh empat orang menemukan, senyum bisa muncul bersama rasa tak nyaman.",
+      "tts_phonetic_text": "Studi delapan puluh empat orang menemukan, senyum bisa muncul bersama rasa tak nyaman.",
+      "on_screen_headline": "SENYUM BUKAN BAHAGIA",
+      "on_screen_subtext": "Senyum dan Rasa Tak Nyaman",
+      "highlight_keyword": "senyum",
+      "sfx_cue": "glitch",
+      "visual_direction": "Papan riset menampilkan 84 siluet peserta dan dua ekspresi sekaligus, senyum serta rasa tidak nyaman; Zulfi kaget di samping stempel RESPONS CAMPURAN.",
+      "audio_duration_seconds": 6.1,
+      "word_timings": [
+        {
+          "word": "Studi",
+          "start_frame": 0,
+          "end_frame": 15
+        },
+        {
+          "word": "delapan",
+          "start_frame": 15,
+          "end_frame": 28
+        },
+        {
+          "word": "puluh",
+          "start_frame": 28,
+          "end_frame": 34
+        },
+        {
+          "word": "empat",
+          "start_frame": 34,
+          "end_frame": 41
+        },
+        {
+          "word": "orang",
+          "start_frame": 41,
+          "end_frame": 52
+        },
+        {
+          "word": "menemukan",
+          "start_frame": 52,
+          "end_frame": 74
+        },
+        {
+          "word": "senyum",
+          "start_frame": 74,
+          "end_frame": 101
+        },
+        {
+          "word": "bisa",
+          "start_frame": 101,
+          "end_frame": 108
+        },
+        {
+          "word": "muncul",
+          "start_frame": 108,
+          "end_frame": 121
+        },
+        {
+          "word": "bersama",
+          "start_frame": 121,
+          "end_frame": 133
+        },
+        {
+          "word": "rasa",
+          "start_frame": 133,
+          "end_frame": 143
+        },
+        {
+          "word": "tak",
+          "start_frame": 143,
+          "end_frame": 149
+        },
+        {
+          "word": "nyaman",
+          "start_frame": 149,
+          "end_frame": 183
+        }
+      ]
+    },
+    {
+      "scene_id": 14,
+      "scene_role": "content",
+      "start_frame": 2272,
+      "duration_frames": 187,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Dalam kondisi khusus, prediksi diri yang terganggu bisa membuat sentuhan terasa lebih geli.",
+      "tts_phonetic_text": "Dalam kondisi khusus, prediksi diri yang terganggu bisa membuat sentuhan terasa lebih geli.",
+      "on_screen_headline": "PENGECUALIAN RISET OTAK",
+      "on_screen_subtext": "Pemantauan Diri & Tidur REM",
+      "highlight_keyword": "pengecualian",
+      "sfx_cue": "pop",
+      "visual_direction": "Close-up berkas riset laboratorium neurosains menampilkan catatan studi mimpi REM & pemantauan diri bersama zulfi_mikir.png.",
+      "audio_duration_seconds": 6.23,
+      "word_timings": [
+        {
+          "word": "Dalam",
+          "start_frame": 0,
+          "end_frame": 14
+        },
+        {
+          "word": "kondisi",
+          "start_frame": 14,
+          "end_frame": 27
+        },
+        {
+          "word": "khusus",
+          "start_frame": 27,
+          "end_frame": 47
+        },
+        {
+          "word": "prediksi",
+          "start_frame": 47,
+          "end_frame": 76
+        },
+        {
+          "word": "diri",
+          "start_frame": 76,
+          "end_frame": 85
+        },
+        {
+          "word": "yang",
+          "start_frame": 85,
+          "end_frame": 90
+        },
+        {
+          "word": "terganggu",
+          "start_frame": 90,
+          "end_frame": 107
+        },
+        {
+          "word": "bisa",
+          "start_frame": 107,
+          "end_frame": 115
+        },
+        {
+          "word": "membuat",
+          "start_frame": 115,
+          "end_frame": 126
+        },
+        {
+          "word": "sentuhan",
+          "start_frame": 126,
+          "end_frame": 140
+        },
+        {
+          "word": "terasa",
+          "start_frame": 140,
+          "end_frame": 151
+        },
+        {
+          "word": "lebih",
+          "start_frame": 151,
+          "end_frame": 157
+        },
+        {
+          "word": "geli",
+          "start_frame": 157,
+          "end_frame": 187
+        }
+      ]
+    },
+    {
+      "scene_id": 15,
+      "scene_role": "content",
+      "start_frame": 2459,
+      "duration_frames": 203,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Singkatnya, otak meredam sentuhanmu supaya selalu siaga menghadapi sentuhan kejutan dari luar.",
+      "tts_phonetic_text": "Singkatnya, otak meredam sentuhanmu supaya selalu siaga menghadapi sentuhan kejutan dari luar.",
+      "on_screen_headline": "FILTER PINTAR OTAK",
+      "on_screen_subtext": "Saring Sendiri, Fokus Bahaya Luar",
+      "highlight_keyword": "siaga",
+      "sfx_cue": "chime",
+      "visual_direction": "Panggung perspektif radar pelindung aktif menyaring sentuhan internal dan menandai sinyal luar.",
+      "audio_duration_seconds": 6.77,
+      "word_timings": [
+        {
+          "word": "Singkatnya",
+          "start_frame": 0,
+          "end_frame": 26
+        },
+        {
+          "word": "otak",
+          "start_frame": 26,
+          "end_frame": 51
+        },
+        {
+          "word": "meredam",
+          "start_frame": 51,
+          "end_frame": 63
+        },
+        {
+          "word": "sentuhanmu",
+          "start_frame": 63,
+          "end_frame": 79
+        },
+        {
+          "word": "supaya",
+          "start_frame": 79,
+          "end_frame": 94
+        },
+        {
+          "word": "selalu",
+          "start_frame": 94,
+          "end_frame": 106
+        },
+        {
+          "word": "siaga",
+          "start_frame": 106,
+          "end_frame": 119
+        },
+        {
+          "word": "menghadapi",
+          "start_frame": 119,
+          "end_frame": 136
+        },
+        {
+          "word": "sentuhan",
+          "start_frame": 136,
+          "end_frame": 150
+        },
+        {
+          "word": "kejutan",
+          "start_frame": 150,
+          "end_frame": 164
+        },
+        {
+          "word": "dari",
+          "start_frame": 164,
+          "end_frame": 170
+        },
+        {
+          "word": "luar",
+          "start_frame": 170,
+          "end_frame": 203
+        }
+      ]
+    },
+    {
+      "scene_id": 16,
+      "scene_role": "audience_cta",
+      "start_frame": 2662,
+      "duration_frames": 166,
+      "audio_file": "voiceover.mp3",
+      "voiceover_text": "Menurutmu bagian mana paling geli, dan misteri tubuh apa lagi kita bahas?",
+      "tts_phonetic_text": "Menurutmu bagian mana paling geli, dan misteri tubuh apa lagi kita bahas?",
+      "on_screen_headline": "TULIS IDEMU!",
+      "on_screen_subtext": "Misteri Tubuh Apa Lagi Berikutnya?",
+      "highlight_keyword": "misteri",
+      "sfx_cue": "chime",
+      "visual_direction": "Panggung studio terang dengan zulfi_senyum.png mengacungkan jempol di atas kotak kolom komentar interaktif.",
+      "audio_duration_seconds": 5.53,
+      "word_timings": [
+        {
+          "word": "Menurutmu",
+          "start_frame": 0,
+          "end_frame": 19
+        },
+        {
+          "word": "bagian",
+          "start_frame": 19,
+          "end_frame": 31
+        },
+        {
+          "word": "mana",
+          "start_frame": 31,
+          "end_frame": 40
+        },
+        {
+          "word": "paling",
+          "start_frame": 40,
+          "end_frame": 49
+        },
+        {
+          "word": "geli",
+          "start_frame": 49,
+          "end_frame": 62
+        },
+        {
+          "word": "dan",
+          "start_frame": 62,
+          "end_frame": 84
+        },
+        {
+          "word": "misteri",
+          "start_frame": 84,
+          "end_frame": 95
+        },
+        {
+          "word": "tubuh",
+          "start_frame": 95,
+          "end_frame": 108
+        },
+        {
+          "word": "apa",
+          "start_frame": 108,
+          "end_frame": 116
+        },
+        {
+          "word": "lagi",
+          "start_frame": 116,
+          "end_frame": 126
+        },
+        {
+          "word": "kita",
+          "start_frame": 126,
+          "end_frame": 133
+        },
+        {
+          "word": "bahas",
+          "start_frame": 133,
+          "end_frame": 166
+        }
+      ]
+    }
+  ],
+  "word_timings_are_estimated": false,
+  "voiceover_file": "voiceover.mp3"
+}

@@ -1,0 +1,42 @@
+bangun identitas visual XENTRA yang profesional dan memberikan kesan "High-Tech Agency", berikut adalah rincian komposisi komponen logo yang bisa Anda gunakan sebagai panduan desainer atau acuan teknis:
+
+1. Tipografi (Font)
+Pilih font jenis Geometric Sans-Serif untuk memberikan kesan modern, bersih, dan fungsional.
+Rekomendasi Font:
+Montserrat (Bold): Klasik, sangat terbaca, dan memberikan kesan korporat yang stabil.
+Poppins: Lebih membulat, ramah, dan sangat populer di dunia UI/UX.
+Inter: Sangat modern, presisi tinggi, cocok untuk brand yang fokus pada web development.
+Michroma: Jika ingin kesan yang lebih futuristik dan "robotic".
+Gaya Penulisan: Gunakan Uppercase (Huruf Kapital) untuk nama utama agar terlihat dominan dan kokoh.
+
+2. Palet Warna (Color Palette)
+Gunakan kombinasi warna yang melambangkan kepercayaan (Trust) dan inovasi (Innovation).
+Warna Utama: Electric Blue (#007BFF) atau Deep Navy (#0A192F). Biru identik dengan teknologi dan profesionalisme.
+Warna Aksen: Cyber Green/Cyan (#00F5FF) atau Vibrant Purple (#8A2BE2). Digunakan pada simbol agar logo terlihat "menyala".
+Warna Netral: Dark Grey (#1A1A1A) atau Off-White (#F8F9FA) untuk latar belakang dan teks pendukung.
+
+3. Simbol (Logomark)
+Karena namanya XENTRA, fokuslah pada huruf "X" yang dimodifikasi.
+Konsep Simbol:
+Interlocking: Dua garis yang saling mengunci (melambangkan kolaborasi).
+Pixel/Node: Menambahkan detail titik pada ujung garis (melambangkan data/jaringan).
+Symmetry: Pastikan sisi kiri dan kanan seimbang untuk mencerminkan stabilitas "Pusat" (Sentra).
+Ketebalan Garis: Sesuaikan ketebalan simbol dengan ketebalan font (weight) agar terlihat menyatu (monolinear).
+
+4. Hirarki dan Ukuran (Sizing & Ratio)
+Proporsi sangat penting agar logo tetap terlihat jelas di kartu nama maupun di header website.
+Rasio Logo: Gunakan perbandingan 1:2 atau 1:3 antara simbol dan teks jika diletakkan berdampingan (horizontal).
+Size Minimum:
+Digital (Web): Minimal tinggi 32px (favicon) hingga 80px (header).
+Cetak: Minimal lebar 1.5 cm agar teks "Digital Solutions" di bawahnya tetap terbaca.
+Whitespace (Safe Zone): Berikan jarak kosong di sekeliling logo minimal selebar huruf "E" pada logo Anda agar tidak terlihat sesak.
+
+5. Penataan (Layout Variations)
+Sebuah brand yang baik harus memiliki minimal dua versi:
+Primary (Stacked): Simbol di atas, nama brand di tengah, tagline di bawah. (Cocok untuk profil media sosial/t-shirt).
+Secondary (Horizontal): Simbol di kiri, nama brand di kanan. (Cocok untuk navigasi website/tanda tangan email).
+
+6. Tagline (Sub-text)
+Gunakan font yang lebih tipis (Light/Regular) dengan Kerning (jarak antar huruf)yang lebar.
+Contoh: D I G I T A L S O L U T I O N S
+Tujuan: Memberikan kontras visual sehingga mata audiens langsung tertuju pada nama "XENTRA" terlebih dahulu.

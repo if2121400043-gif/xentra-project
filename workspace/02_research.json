@@ -1,0 +1,37 @@
+{
+  "research_summary": {
+    "core_insight": "Otak memprediksi sensasi yang akan muncul dari gerakan sendiri lalu meredam respons sentuhan yang dapat diperkirakan, sehingga sentuhan diri terasa kurang geli daripada sentuhan dari luar.",
+    "verified_facts": [
+      "Studi fMRI Blakemore, Wolpert, dan Frith (1998, Nature Neuroscience) menemukan respons korteks somatosensorik lebih kuat ketika sentuhan dihasilkan orang lain daripada ketika peserta menyentuh dirinya sendiri; aktivitas cerebellum mendukung peran prediksi sensasi gerak. Sumber: https://www.nature.com/articles/nn1198_635",
+      "Model forward internal menggunakan salinan perintah gerak (efference copy/corollary discharge) untuk memprediksi konsekuensi sensorik. Prediksi yang cocok dapat menurunkan pemrosesan sentuhan; istilah ini menjelaskan mekanisme, bukan berarti otak sepenuhnya mematikan sensasi. Sumber: Blakemore, Frith & Wolpert, 2000, https://europepmc.org/article/MED/10943682",
+      "Dalam eksperimen robot oleh Blakemore, Frith, dan Wolpert (1999), sensasi sentuhan yang dibuat sendiri dinilai kurang menggelitik daripada rangsangan eksternal yang sama; rating geli meningkat saat jeda bertambah dari 0 hingga 200 ms. Sumber: https://europepmc.org/article/MED/10511643",
+      "Knismesis adalah geli ringan seperti sensasi sesuatu merayap di kulit, sedangkan gargalesis adalah geli lebih kuat yang dapat memicu tawa dan refleks menghindar. Pembedaan istilah ini dibahas oleh Hall dan Allin (1897); respons tiap orang berbeda.",
+      "Studi Harris dan Alvarado (2005) melibatkan 84 peserta dan menemukan pengalaman digelitik dapat melibatkan respons menyenangkan maupun tidak menyenangkan; ekspresi senyum tidak selalu menandakan emosi positif. Sumber: https://www.ingentaconnect.com/content/routledg/pcem/2005/00000019/00000005/art00002",
+      "Rasa geli dipengaruhi konteks, antisipasi, lokasi sentuhan, dan individu yang menyentuh; karena itu gagasan bahwa semua geli selalu menyenangkan atau semata-mata bergantung pada kuatnya tekanan adalah penyederhanaan.",
+      "Laporan historis Hall dan Allin (1897) mencatat telapak kaki, bawah lengan, leher, bawah dagu, pinggang, dan rusuk sering disebut sebagai area geli oleh anak-anak yang diteliti; itu bukan peta universal untuk semua orang. Sumber: https://www.jstor.org/stable/1411471"
+    ],
+    "concrete_metrics_or_examples": [
+      {
+        "label": "Jeda pada eksperimen robot",
+        "value": "0–200 ms",
+        "context": "Rating geli meningkat ketika jeda antara gerakan kendali dan sentuhan robot diperpanjang sampai 200 ms; jangan menyebut 200–300 ms."
+      },
+      {
+        "label": "Peserta studi respons geli",
+        "value": "84 orang",
+        "context": "Studi Harris dan Alvarado membandingkan respons peserta terhadap geli, rasa sakit, dan komedi; temuan menunjukkan respons emosi campuran."
+      },
+      {
+        "label": "Dua kategori sensasi geli",
+        "value": "Knismesis / Gargalesis",
+        "context": "Bedakan geli ringan di kulit dari geli lebih kuat yang sering memicu tawa; jangan menyiratkan semua orang merespons dengan cara sama."
+      }
+    ],
+    "relatable_analogy": "Seperti mengetik pesan sendiri: kita sudah tahu pesan itu akan muncul, jadi tidak kaget. Otak membuat prediksi serupa tentang sentuhan yang mengikuti gerakan kita.",
+    "common_misconceptions_to_debunk": [
+      "Mitos: kita gagal menggelitik diri sendiri hanya karena tekanannya kurang kuat. Prediksi otak terhadap waktu dan arah sentuhan juga berperan.",
+      "Mitos: tertawa ketika digelitik pasti berarti senang. Studi respons wajah dan laporan peserta menemukan emosi menyenangkan dan tidak menyenangkan dapat muncul bersamaan."
+    ],
+    "fact_check_warnings": "Jangan menyebut jeda robot 200–300 ms; sumber yang dirujuk melaporkan peningkatan rating geli sepanjang jeda 0–200 ms. Jangan mengubah studi 84 peserta menjadi survei mahasiswa atau mengarang persentase 32/36. Peran geli sebagai pertahanan diri adalah salah satu hipotesis, bukan kesimpulan final. Sensory attenuation berarti respons berkurang, bukan sentuhan dihapus total."
+  }
+}

@@ -1,0 +1,38 @@
+# Mengabaikan folder node_modules (untuk project Node.js/JavaScript)
+node_modules/
+
+# Mengabaikan folder vendor (untuk project PHP/Composer)
+vendor/
+
+# Mengabaikan folder build atau dist hasil kompilasi
+dist/
+build/
+
+# Mengabaikan folder rahasia atau konfigurasi lingkungan
+.env
+
+# Remotion browser cache
+.remotion/
+
+# Bundled editor guidance is not required by the render build.
+.agents/
+
+# Mengabaikan hasil render
+out/
+output/
+
+# Mengabaikan semua file audio dan video (multimedia berukuran besar)
+*.mp3
+*.wav
+*.mp4
+*.mov
+*.avi
+*.wmv
+*.flv
+*.mkv
+
+# Keep source assets required by the Xentra composition.
+!public/mascot/
+!public/mascot/**
+!public/sfx/
+!public/sfx/**

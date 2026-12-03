@@ -1,0 +1,19 @@
+{
+  "visual_qa_passed": true,
+  "checked_frames": [25, 174, 721, 1443, 2165, 2842],
+  "observations": [
+    "Frame 25 — Hook langsung mengajak mencoba, Zulfi kaget terlihat, badge kiri atas dan watermark kanan atas terpisah, subtitle aktif berada di bawah.",
+    "Frame 174 — Bridge menampilkan Zulfi mikir dan spanduk pengantar; subtitle mengikuti kata yang diucapkan dan tidak menutupi badge.",
+    "Frame 721 — Adegan pemindaian otak memakai latar laboratorium penuh dan ilustrasi panggung terbuka; stempel serta subtitle terbaca.",
+    "Frame 1443 — Eksperimen robot memakai komposisi panggung berlantai perspektif; visual, headline, dan kata aktif selaras dengan narasi.",
+    "Frame 2165 — Studi 84 peserta menggunakan perbandingan ekspresi; nilai peserta tidak berulang pada subteks dan callout.",
+    "Frame 2842 — Zulfi senyum menutup video dengan ajakan ide topik berikutnya; kartu CTA, watermark, badge, dan subtitle berada dalam safe zone."
+  ],
+  "issues_found": [],
+  "recommended_tweaks_for_reza": [],
+  "project_id": "XP_20261202_002",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "total_frames": 2887,
+  "duration_seconds": 96.23
+}

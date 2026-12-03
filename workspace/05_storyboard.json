@@ -1,0 +1,1107 @@
+{
+  "safe_zone_margins": {
+    "top": 250,
+    "bottom": 350,
+    "left": 80,
+    "right": 140
+  },
+  "context_badge_zone": {
+    "style": "yellow_pill_dark_border",
+    "position": "top_left_safe_zone",
+    "top": 274,
+    "left": 80
+  },
+  "mascot_watermark_zone": {
+    "asset_file": "mascot/zulfi_mascot.png",
+    "avatar_file": "mascot/zulfi_avatar.png",
+    "expression_assets": {
+      "kaget": "mascot/zulfi_kaget.png",
+      "mikir": "mascot/zulfi_mikir.png",
+      "senyum": "mascot/zulfi_senyum.png"
+    },
+    "label": "Zulfi • Xentra Project",
+    "position": "top_right_safe_zone",
+    "top": 268,
+    "right": 140
+  },
+  "scenes_blueprint": [
+    {
+      "scene_id": 1,
+      "scene_role": "hook",
+      "start_frame": 0,
+      "duration_frames": 129,
+      "audio_file": "audio/scene_1.mp3",
+      "context_badge_text": "01 • MISTERI GELI",
+      "layout_template": "full_stage_wide",
+      "layer_composition": {
+        "background_layer": "Dinding biru malam bergradien 9:16 penuh dengan sorot pendar halus",
+        "midground_layer": "Panggung lantai perspektif dengan panel monitor gelombang sentuhan 'DIRI SENDIRI: 0% REAKSI' dan zulfi_kaget.png",
+        "foreground_layer": "Stempel merah 'KOK NGGAK GELI?!' membanting di frame 96 dengan camera-shake teredam"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_kaget.png",
+        "expression_context": "kaget",
+        "placement": "in_scene_actor"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_masuk",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "gelombang_ketiak",
+          "suggested_sfx": "pop",
+          "offset_frame": 22
+        },
+        {
+          "moment": "stempel_hook",
+          "suggested_sfx": "glitch",
+          "offset_frame": 96
+        }
+      ],
+      "animation_preset": {
+        "entrance": "hard_cut",
+        "exit": "hard_cut",
+        "camera_motion": "punch_zoom",
+        "camera_shake_frame": 96,
+        "stamp_style": "red_alert",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 170,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 96,
+          "props": 4
+        },
+        "svg_animation_plan": "Gelombang sensor mendatar terblokir lalu stempel merah menghantam di frame 96"
+      },
+      "elements": {
+        "headline": "KOK NGGAK GELI?!",
+        "subtext": "Tangan Sendiri Gagal Bereaksi",
+        "highlight_keyword": "geli",
+        "important_stamp": "KOK NGGAK GELI?!",
+        "callout_value": "0% KEJUTAN",
+        "split_labels": [
+          "Tangan Sendiri",
+          "Diblokir Otak"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='260' height='260'><circle id='shieldRing' cx='100' cy='100' r='74' fill='#1E293B' stroke='#38BDF8' strokeWidth='8'/><path id='pulseLine' d='M36 100 L72 100 L86 72 L104 128 L120 100 L164 100' fill='none' stroke='#FACC15' strokeWidth='8' strokeLinecap='round' strokeLinejoin='round'/></svg>"
+      }
+    },
+    {
+      "scene_id": 2,
+      "scene_role": "cio_intro",
+      "start_frame": 129,
+      "duration_frames": 136,
+      "audio_file": "audio/scene_2.mp3",
+      "context_badge_text": "02 • XENTRA PROJECT",
+      "layout_template": "mascot_stage_intro",
+      "layer_composition": {
+        "background_layer": "Panggung studio gelap hangat 9:16 penuh",
+        "midground_layer": "Meja lantai kayu 2.5D dengan bayangan jatuh oval dan zulfi_mikir.png membetulkan kacamata",
+        "foreground_layer": "Spanduk kuning miring 'BIAR ZULFI BONGKAR!' lalu menyusut ke pojok kanan atas"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_mikir.png",
+        "expression_context": "mikir",
+        "placement": "stage_center_intro"
+      },
+      "sfx_moments": [
+        {
+          "moment": "zulfi_muncul",
+          "suggested_sfx": "pop",
+          "offset_frame": 3
+        },
+        {
+          "moment": "nama_zulfi",
+          "suggested_sfx": "click",
+          "offset_frame": 38
+        },
+        {
+          "moment": "morph_watermark",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 130
+        }
+      ],
+      "animation_preset": {
+        "entrance": "whip_slide",
+        "exit": "hard_cut",
+        "camera_motion": "slow_zoom_in",
+        "camera_shake_frame": null,
+        "stamp_style": "yellow_pill",
+        "spring_config": {
+          "damping": 12,
+          "stiffness": 165,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 8,
+          "props": 4
+        },
+        "svg_animation_plan": "Maskot membesar dengan spring pop lalu menyusut ke watermark kanan-atas di 12 frame terakhir"
+      },
+      "elements": {
+        "headline": "BIAR ZULFI BONGKAR!",
+        "subtext": "Xentra Project",
+        "highlight_keyword": "Zulfi",
+        "important_stamp": "BIAR ZULFI BONGKAR!",
+        "callout_value": "Xentra Project",
+        "split_labels": [
+          "Zulfi",
+          "Xentra Project"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='240' height='240'><circle id='ring' cx='100' cy='100' r='82' fill='#FACC15' stroke='#0F172A' strokeWidth='8'/></svg>"
+      }
+    },
+    {
+      "scene_id": 3,
+      "scene_role": "content",
+      "start_frame": 265,
+      "duration_frames": 158,
+      "audio_file": "audio/scene_3.mp3",
+      "context_badge_text": "03 • BANTAH MITOS",
+      "layout_template": "puppet_closeup",
+      "layer_composition": {
+        "background_layer": "Latar dinding biru baja lab 9:16 penuh",
+        "midground_layer": "Meja lab 2.5D dengan pegas pengukur tekanan tangan (Tekanan Keras -> 0% Geli vs Sentuhan Pelan Orang Lain -> 100%)",
+        "foreground_layer": "Stempel merah 'BUKAN SOAL TENAGA' menghantam di frame 97"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_avatar.png",
+        "expression_context": "menyapa",
+        "placement": "top_right_watermark"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_masuk",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "meter_naik",
+          "suggested_sfx": "pop",
+          "offset_frame": 61
+        },
+        {
+          "moment": "stempel_bantah",
+          "suggested_sfx": "glitch",
+          "offset_frame": 97
+        }
+      ],
+      "animation_preset": {
+        "entrance": "whip_zoom",
+        "exit": "hard_cut",
+        "camera_motion": "gentle_pan_right",
+        "camera_shake_frame": 97,
+        "stamp_style": "red_alert",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 170,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 97,
+          "props": 6
+        },
+        "svg_animation_plan": "Jarum pengukur tekanan bergetar ke zona merah tetapi ikon reaksi geli tetap nol sebelum stempel jatuh"
+      },
+      "elements": {
+        "headline": "BUKAN SOAL TENAGA",
+        "subtext": "Sentuhan Pelan Orang Lebih Geli",
+        "highlight_keyword": "kuat",
+        "important_stamp": "BUKAN SOAL TENAGA",
+        "callout_value": "MITOS TENAGA",
+        "split_labels": [
+          "Tangan Sendiri",
+          "Orang Lain"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='260' height='260'><path id='arcGauge' d='M35 135 A75 75 0 0 1 165 135' fill='none' stroke='#38BDF8' strokeWidth='16' strokeLinecap='round'/><line id='needle' x1='100' y1='135' x2='152' y2='82' stroke='#EF4444' strokeWidth='10' strokeLinecap='round'/></svg>"
+      }
+    },
+    {
+      "scene_id": 4,
+      "scene_role": "content",
+      "start_frame": 423,
+      "duration_frames": 191,
+      "audio_file": "audio/scene_4.mp3",
+      "context_badge_text": "04 • DUGAAN SEJARAH",
+      "layout_template": "split_screen_dual",
+      "layer_composition": {
+        "background_layer": "Split-screen vertikal: panel kiri hangat klasik Aristotle vs panel kanan zamrud ilmiah Charles Darwin",
+        "midground_layer": "Dua prasasti catatan sejarah pemikiran tentang ketidakmungkinan menipu diri sendiri",
+        "foreground_layer": "Stempel kuning miring 'SYARAT WAJIB: KEJUTAN' membanting di frame 133"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_avatar.png",
+        "expression_context": "menyapa",
+        "placement": "top_right_watermark"
+      },
+      "sfx_moments": [
+        {
+          "moment": "split_muncul",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "panel_darwin",
+          "suggested_sfx": "click",
+          "offset_frame": 80
+        },
+        {
+          "moment": "stempel_kejutan",
+          "suggested_sfx": "ding",
+          "offset_frame": 133
+        }
+      ],
+      "animation_preset": {
+        "entrance": "hard_cut",
+        "exit": "hard_cut",
+        "camera_motion": "split_dual_focus",
+        "camera_shake_frame": 133,
+        "stamp_style": "yellow_pill",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 165,
+          "mass": 0.74
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 133,
+          "props": 6
+        },
+        "svg_animation_plan": "Kedua panel terbuka berurutan saat nama Aristotle dan Darwin disebut, ditutup stempel KEJUTAN"
+      },
+      "elements": {
+        "headline": "SYARAT WAJIB: KEJUTAN",
+        "subtext": "Otak Tak Bisa Mengejutkan Diri",
+        "highlight_keyword": "kejutan",
+        "important_stamp": "SYARAT WAJIB: KEJUTAN",
+        "callout_value": "2 TOKOH",
+        "split_labels": [
+          "Aristotle (Yunani)",
+          "Charles Darwin"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='240' height='240'><rect id='scrollBox' x='35' y='40' width='130' height='120' rx='16' fill='#FEF3C7' stroke='#0F172A' strokeWidth='8'/></svg>"
+      }
+    },
+    {
+      "scene_id": 5,
+      "scene_role": "content",
+      "start_frame": 614,
+      "duration_frames": 231,
+      "audio_file": "audio/scene_5.mp3",
+      "context_badge_text": "05 • RISET fMRI 1998",
+      "layout_template": "floor_perspective_action",
+      "layer_composition": {
+        "background_layer": "Ruang laboratorium klinik terang-biru 9:16 penuh",
+        "midground_layer": "Lantai perspektif klinik + mesin pemindai fMRI 2.5D menyala cyan + zulfi_mikir.png mengamati monitor",
+        "foreground_layer": "Stempel biru 'PEMINDAIAN fMRI • 1998' menghantam di frame 169"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_mikir.png",
+        "expression_context": "mikir",
+        "placement": "in_scene_actor"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_lab",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "blakemore_credit",
+          "suggested_sfx": "pop",
+          "offset_frame": 100
+        },
+        {
+          "moment": "fmri_scan",
+          "suggested_sfx": "ding",
+          "offset_frame": 169
+        }
+      ],
+      "animation_preset": {
+        "entrance": "whip_slide",
+        "exit": "hard_cut",
+        "camera_motion": "slow_zoom_in",
+        "camera_shake_frame": 169,
+        "stamp_style": "blue_info",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 165,
+          "mass": 0.75
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 169,
+          "props": 5
+        },
+        "svg_animation_plan": "Cincin mesin pemindai fMRI berdenyut sinar biru sambil menampilkan label studi Blakemore 1998"
+      },
+      "elements": {
+        "headline": "PEMINDAIAN fMRI • 1998",
+        "subtext": "Riset Sarah-Jayne Blakemore dkk.",
+        "highlight_keyword": "fMRI",
+        "important_stamp": "PEMINDAIAN fMRI • 1998",
+        "callout_value": "1998",
+        "split_labels": [
+          "fMRI Scan",
+          "Blakemore dkk."
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='280' height='280'><circle id='mriOuter' cx='100' cy='100' r='78' fill='#E2E8F0' stroke='#0F172A' strokeWidth='8'/><circle id='mriInner' cx='100' cy='100' r='44' fill='#0F172A' stroke='#38BDF8' strokeWidth='8'/></svg>"
+      }
+    },
+    {
+      "scene_id": 6,
+      "scene_role": "content",
+      "start_frame": 845,
+      "duration_frames": 181,
+      "audio_file": "audio/scene_6.mp3",
+      "context_badge_text": "06 • HASIL SCAN OTAK",
+      "layout_template": "split_screen_dual",
+      "layer_composition": {
+        "background_layer": "Split-screen perbandingan otak kiri merah menyala vs kanan biru redup",
+        "midground_layer": "Meter aktivitas korteks somatosensorik: disentuh orang lain (tinggi) vs menyentuh diri (meredup)",
+        "foreground_layer": "Stempel biru 'RESPON KULIT MEREDUP' membanting di frame 90"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_avatar.png",
+        "expression_context": "menyapa",
+        "placement": "top_right_watermark"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_split",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "kulit_aktif",
+          "suggested_sfx": "pop",
+          "offset_frame": 104
+        },
+        {
+          "moment": "meredup_stamp",
+          "suggested_sfx": "ding",
+          "offset_frame": 90
+        }
+      ],
+      "animation_preset": {
+        "entrance": "hard_cut",
+        "exit": "hard_cut",
+        "camera_motion": "split_dual_focus",
+        "camera_shake_frame": 90,
+        "stamp_style": "blue_info",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 165,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 90,
+          "props": 5
+        },
+        "svg_animation_plan": "Grafik gelombang otak kanan turun drastis di frame 90 sinkron kata 'meredup'"
+      },
+      "elements": {
+        "headline": "RESPON KULIT MEREDUP",
+        "subtext": "Korteks Somatosensorik Menahan Sinyal",
+        "highlight_keyword": "meredup",
+        "important_stamp": "RESPON KULIT MEREDUP",
+        "callout_value": "MEREDUP",
+        "split_labels": [
+          "Disentuh Orang",
+          "Sentuh Sendiri"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='260' height='260'><ellipse id='cortex' cx='100' cy='100' rx='74' ry='58' fill='#38BDF8' stroke='#0F172A' strokeWidth='8'/></svg>"
+      }
+    },
+    {
+      "scene_id": 7,
+      "scene_role": "content",
+      "start_frame": 1026,
+      "duration_frames": 169,
+      "audio_file": "audio/scene_7.mp3",
+      "context_badge_text": "07 • OTAK KECIL",
+      "layout_template": "full_stage_wide",
+      "layer_composition": {
+        "background_layer": "Ruang kendali saraf biru gelap dengan jaringan sinapsis bercahaya",
+        "midground_layer": "Node Cerebellum (otak kecil) di kiri mengirimkan paket kuning 'EFFERENCE COPY' ke Korteks di kanan + zulfi_mikir.png",
+        "foreground_layer": "Stempel kuning 'EFFERENCE COPY' membanting di frame 101"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_mikir.png",
+        "expression_context": "mikir",
+        "placement": "in_scene_actor"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_stage",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "otak_kecil_muncul",
+          "suggested_sfx": "pop",
+          "offset_frame": 34
+        },
+        {
+          "moment": "paket_efference_copy",
+          "suggested_sfx": "click",
+          "offset_frame": 101
+        }
+      ],
+      "animation_preset": {
+        "entrance": "whip_zoom",
+        "exit": "hard_cut",
+        "camera_motion": "punch_zoom",
+        "camera_shake_frame": 101,
+        "stamp_style": "yellow_pill",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 170,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 101,
+          "props": 4
+        },
+        "svg_animation_plan": "Paket sinyal kuning meluncur di jalur saraf sebelum perintah gerakan tiba"
+      },
+      "elements": {
+        "headline": "EFFERENCE COPY",
+        "subtext": "Salinan Prediksi dari Otak Kecil",
+        "highlight_keyword": "efference",
+        "important_stamp": "EFFERENCE COPY",
+        "callout_value": "PREDIKSI",
+        "split_labels": [
+          "Otak Kecil",
+          "Korteks Kulit"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='260' height='260'><circle id='cerebellum' cx='60' cy='115' r='38' fill='#FACC15' stroke='#0F172A' strokeWidth='7'/><circle id='cortexNode' cx='148' cy='85' r='34' fill='#38BDF8' stroke='#0F172A' strokeWidth='7'/></svg>"
+      }
+    },
+    {
+      "scene_id": 8,
+      "scene_role": "content",
+      "start_frame": 1195,
+      "duration_frames": 177,
+      "audio_file": "audio/scene_8.mp3",
+      "context_badge_text": "08 • ANALOGI CHAT",
+      "layout_template": "puppet_closeup",
+      "layer_composition": {
+        "background_layer": "Kamar kerja malam bernuansa biru keabuan 9:16 penuh",
+        "midground_layer": "Meja kayu dengan smartphone raksasa menampilkan chat terkirim biru (tanda centang aman, alarm off)",
+        "foreground_layer": "Stempel biru 'SUDAH DITEBAK DULUAN' membanting di frame 123"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_avatar.png",
+        "expression_context": "menyapa",
+        "placement": "top_right_watermark"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_hp",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "ketik_chat",
+          "suggested_sfx": "pop",
+          "offset_frame": 76
+        },
+        {
+          "moment": "stempel_tebak",
+          "suggested_sfx": "ding",
+          "offset_frame": 123
+        }
+      ],
+      "animation_preset": {
+        "entrance": "whip_slide",
+        "exit": "hard_cut",
+        "camera_motion": "gentle_pan_left",
+        "camera_shake_frame": 123,
+        "stamp_style": "blue_info",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 165,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 123,
+          "props": 4
+        },
+        "svg_animation_plan": "Balon chat biru muncul dengan ikon lonceng senyap saat mengetik sendiri"
+      },
+      "elements": {
+        "headline": "SUDAH DITEBAK DULUAN",
+        "subtext": "Pesan Terkirim Tidak Bikin Kaget",
+        "highlight_keyword": "kaget",
+        "important_stamp": "SUDAH DITEBAK DULUAN",
+        "callout_value": "PESAN SENDIRI",
+        "split_labels": [
+          "Ketik Sendiri",
+          "Pesan Asing"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='250' height='250'><rect id='phone' x='55' y='20' width='90' height='160' rx='18' fill='#1E293B' stroke='#0F172A' strokeWidth='8'/></svg>"
+      }
+    },
+    {
+      "scene_id": 9,
+      "scene_role": "content",
+      "start_frame": 1372,
+      "duration_frames": 204,
+      "audio_file": "audio/scene_9.mp3",
+      "context_badge_text": "09 • ROBOT GELI 1999",
+      "layout_template": "floor_perspective_action",
+      "layer_composition": {
+        "background_layer": "Laboratorium eksperimen biru navy berperspektif 9:16 penuh",
+        "midground_layer": "Meja lab 2.5D dengan tuas kiri menghubungkan kabel ke lengan robot kuas bulu menyapu tangan kanan",
+        "foreground_layer": "Stempel kuning 'EKSPERIMEN ROBOT GELI' membanting di frame 74"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_avatar.png",
+        "expression_context": "menyapa",
+        "placement": "top_right_watermark"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_robot",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "robot_aktif",
+          "suggested_sfx": "click",
+          "offset_frame": 74
+        },
+        {
+          "moment": "kendali_tangan",
+          "suggested_sfx": "pop",
+          "offset_frame": 139
+        }
+      ],
+      "animation_preset": {
+        "entrance": "hard_cut",
+        "exit": "hard_cut",
+        "camera_motion": "gentle_pan_right",
+        "camera_shake_frame": 74,
+        "stamp_style": "yellow_pill",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 165,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 74,
+          "props": 5
+        },
+        "svg_animation_plan": "Lengan robot berayun sinkron 1:1 mengikuti gerak tuas tangan kiri relawan"
+      },
+      "elements": {
+        "headline": "EKSPERIMEN ROBOT GELI",
+        "subtext": "Kendali Tangan Kiri ke Kanan",
+        "highlight_keyword": "robot",
+        "important_stamp": "EKSPERIMEN ROBOT GELI",
+        "callout_value": "1999",
+        "split_labels": [
+          "Tuas Tangan Kiri",
+          "Kuas Robot"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='260' height='260'><path id='robotArm' d='M45 140 L90 75 L155 100' fill='none' stroke='#38BDF8' strokeWidth='14' strokeLinecap='round' strokeLinejoin='round'/></svg>"
+      }
+    },
+    {
+      "scene_id": 10,
+      "scene_role": "content",
+      "start_frame": 1576,
+      "duration_frames": 185,
+      "audio_file": "audio/scene_10.mp3",
+      "context_badge_text": "10 • JEDA 0–200 MS",
+      "layout_template": "slanted_stamp_spotlight",
+      "layer_composition": {
+        "background_layer": "Panggung kontras biru langit cerah 9:16 penuh dengan lantai kayu",
+        "midground_layer": "Counter eksperimen robot menunjukkan rentang jeda 0–200 ms dan zulfi_kaget.png",
+        "foreground_layer": "Stempel merah 'PREDIKSI MELESET!' membanting di frame 104"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_kaget.png",
+        "expression_context": "kaget",
+        "placement": "in_scene_actor"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_angka",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "counter_200ms",
+          "suggested_sfx": "pop",
+          "offset_frame": 43
+        },
+        {
+          "moment": "stempel_meleset",
+          "suggested_sfx": "ding",
+          "offset_frame": 62
+        }
+      ],
+      "animation_preset": {
+        "entrance": "whip_zoom",
+        "exit": "hard_cut",
+        "camera_motion": "punch_zoom",
+        "camera_shake_frame": 104,
+        "stamp_style": "red_alert",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 170,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 104,
+          "props": 4
+        },
+        "svg_animation_plan": "Timer bergerak dari 0 hingga 200 ms dan ikon geli muncul saat prediksi meleset"
+      },
+      "elements": {
+        "headline": "PREDIKSI MELESET!",
+        "subtext": "Rating Geli Naik hingga 200 ms",
+        "highlight_keyword": "meleset",
+        "important_stamp": "PREDIKSI MELESET!",
+        "callout_value": "0–200 ms",
+        "split_labels": [
+          "0 ms (Prediksi Cocok)",
+          "200 ms (Lebih Geli)"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='250' height='250'><circle id='dial' cx='100' cy='100' r='74' fill='#FEF3C7' stroke='#0F172A' strokeWidth='8'/></svg>"
+      }
+    },
+    {
+      "scene_id": 11,
+      "scene_role": "content",
+      "start_frame": 1761,
+      "duration_frames": 187,
+      "audio_file": "audio/scene_11.mp3",
+      "context_badge_text": "11 • KNISMESIS",
+      "layout_template": "split_screen_dual",
+      "layer_composition": {
+        "background_layer": "Split-screen: panel kiri ungu-biru usapan ringan Knismesis vs panel kanan gelap Gargalesis",
+        "midground_layer": "Ilustrasi bulu ringan menyapu kulit lengan (sensor alarm serangga aktif meski dilakukan sendiri)",
+        "foreground_layer": "Stempel kuning 'KNISMESIS TETAP KERASA' membanting di frame 74"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_avatar.png",
+        "expression_context": "menyapa",
+        "placement": "top_right_watermark"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_split",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "stempel_knismesis",
+          "suggested_sfx": "pop",
+          "offset_frame": 74
+        },
+        {
+          "moment": "sensor_terasa",
+          "suggested_sfx": "click",
+          "offset_frame": 112
+        }
+      ],
+      "animation_preset": {
+        "entrance": "hard_cut",
+        "exit": "hard_cut",
+        "camera_motion": "split_dual_focus",
+        "camera_shake_frame": 74,
+        "stamp_style": "yellow_pill",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 165,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 74,
+          "props": 5
+        },
+        "svg_animation_plan": "Bulu lembut menyapu garis kulit sebelah kiri disertai ikon gelombang sensitif"
+      },
+      "elements": {
+        "headline": "KNISMESIS TETAP KERASA",
+        "subtext": "Usapan Halus Pendeteksi Serangga",
+        "highlight_keyword": "knismesis",
+        "important_stamp": "KNISMESIS TETAP KERASA",
+        "callout_value": "USAPAN HALUS",
+        "split_labels": [
+          "Knismesis (Gatal Halus)",
+          "Gargalesis (Tawa)"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='250' height='250'><path id='feather' d='M45 155 Q95 55 155 40 Q120 115 65 155 Z' fill='#FACC15' stroke='#0F172A' strokeWidth='7'/></svg>"
+      }
+    },
+    {
+      "scene_id": 12,
+      "scene_role": "content",
+      "start_frame": 1948,
+      "duration_frames": 191,
+      "audio_file": "audio/scene_12.mp3",
+      "context_badge_text": "12 • ZONA RENTAN",
+      "layout_template": "full_stage_wide",
+      "layer_composition": {
+        "background_layer": "Panggung malam teknologi tubuh biru-hijau gelap 9:16 penuh",
+        "midground_layer": "Siluet tubuh berperspektif menyorot area yang sering disebut geli dalam laporan historis: leher, ketiak, rusuk, dan telapak kaki",
+        "foreground_layer": "Stempel merah 'REFLEKS MENGHINDAR' membanting mengikuti kata kunci"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_avatar.png",
+        "expression_context": "menyapa",
+        "placement": "top_right_watermark"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_siluet",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "titik_leher",
+          "suggested_sfx": "pop",
+          "offset_frame": 62
+        },
+        {
+          "moment": "stempel_menghindar",
+          "suggested_sfx": "ding",
+          "offset_frame": 136
+        }
+      ],
+      "animation_preset": {
+        "entrance": "whip_slide",
+        "exit": "hard_cut",
+        "camera_motion": "slow_zoom_in",
+        "camera_shake_frame": 136,
+        "stamp_style": "red_alert",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 165,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 136,
+          "props": 6
+        },
+        "svg_animation_plan": "Area contoh historis disorot, lalu siluet bergerak menghindar"
+      },
+      "elements": {
+        "headline": "REFLEKS MENGHINDAR",
+        "subtext": "Lokasi Geli Berbeda Tiap Orang",
+        "highlight_keyword": "menghindar",
+        "important_stamp": "REFLEKS MENGHINDAR",
+        "callout_value": "4 AREA",
+        "split_labels": [
+          "Leher & Ketiak",
+          "Rusuk & Kaki"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='260' height='260'><circle id='head' cx='100' cy='42' r='22' fill='#38BDF8' stroke='#0F172A' strokeWidth='6'/><rect id='torso' x='66' y='72' width='68' height='86' rx='18' fill='#1E293B' stroke='#38BDF8' strokeWidth='6'/></svg>"
+      }
+    },
+    {
+      "scene_id": 13,
+      "scene_role": "content",
+      "start_frame": 2139,
+      "duration_frames": 186,
+      "audio_file": "audio/scene_13.mp3",
+      "context_badge_text": "13 • DATA SURVEI",
+      "layout_template": "slanted_stamp_spotlight",
+      "layer_composition": {
+        "background_layer": "Panggung biru langit terang 9:16 penuh dengan lantai oranye kecokelatan",
+        "midground_layer": "Papan riset dengan 84 siluet peserta, respons senyum dan rasa tidak nyaman yang bisa muncul bersamaan, serta zulfi_kaget.png",
+        "foreground_layer": "Stempel merah 'TAK SELALU NYAMAN' membanting di frame 136"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_kaget.png",
+        "expression_context": "kaget",
+        "placement": "in_scene_actor"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_survei",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "respons_senyum",
+          "suggested_sfx": "pop",
+          "offset_frame": 99
+        },
+        {
+          "moment": "stempel_respons_campuran",
+          "suggested_sfx": "glitch",
+          "offset_frame": 136
+        }
+      ],
+      "animation_preset": {
+        "entrance": "whip_zoom",
+        "exit": "hard_cut",
+        "camera_motion": "punch_zoom",
+        "camera_shake_frame": 136,
+        "stamp_style": "red_alert",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 165,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 136,
+          "props": 5
+        },
+        "svg_animation_plan": "Siluet 84 peserta muncul, lalu ekspresi senyum dan tidak nyaman disorot bersamaan"
+      },
+      "elements": {
+        "headline": "TAK SELALU NYAMAN",
+        "subtext": "Senyum dan Rasa Tak Nyaman",
+        "highlight_keyword": "senyum",
+        "important_stamp": "RESPONS CAMPURAN",
+        "callout_value": "84 PESERTA",
+        "split_labels": [
+          "Senyum",
+          "Tidak Nyaman"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='250' height='250'><rect id='bar1' x='32' y='88' width='36' height='74' fill='#22C55E'/><rect id='bar2' x='128' y='74' width='36' height='88' fill='#EF4444'/></svg>"
+      }
+    },
+    {
+      "scene_id": 14,
+      "scene_role": "content",
+      "start_frame": 2325,
+      "duration_frames": 188,
+      "audio_file": "audio/scene_14.mp3",
+      "context_badge_text": "14 • PENGECUALIAN",
+      "layout_template": "puppet_closeup",
+      "layer_composition": {
+        "background_layer": "Klinik malam tenang ungu-navy berperspektif 9:16 penuh",
+        "midground_layer": "Kartu studi neurosains (Blakemore 2000 & Tidur REM) berdampingan dengan zulfi_mikir.png",
+        "foreground_layer": "Stempel biru 'ANOMALI PEMANTAUAN DIRI' membanting di frame 110"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_mikir.png",
+        "expression_context": "mikir",
+        "placement": "in_scene_actor"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_riset",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "sorot_pengecualian",
+          "suggested_sfx": "pop",
+          "offset_frame": 33
+        },
+        {
+          "moment": "stempel_anomali",
+          "suggested_sfx": "ding",
+          "offset_frame": 110
+        }
+      ],
+      "animation_preset": {
+        "entrance": "hard_cut",
+        "exit": "hard_cut",
+        "camera_motion": "gentle_pan_left",
+        "camera_shake_frame": 110,
+        "stamp_style": "blue_info",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 165,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 110,
+          "props": 5
+        },
+        "svg_animation_plan": "Gelombang EEG tidur REM berdenyut sambil menandai pengecualian prediktor diri"
+      },
+      "elements": {
+        "headline": "ANOMALI RISET OTAK",
+        "subtext": "Pemantauan Diri & Tidur REM",
+        "highlight_keyword": "pengecualian",
+        "important_stamp": "ANOMALI RISET OTAK",
+        "callout_value": "TIDUR REM",
+        "split_labels": [
+          "Pemantauan Diri",
+          "Mimpi REM"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='250' height='250'><path id='eegWave' d='M25 110 Q55 60 85 110 T145 110 L175 110' fill='none' stroke='#38BDF8' strokeWidth='8' strokeLinecap='round'/></svg>"
+      }
+    },
+    {
+      "scene_id": 15,
+      "scene_role": "content",
+      "start_frame": 2513,
+      "duration_frames": 208,
+      "audio_file": "audio/scene_15.mp3",
+      "context_badge_text": "15 • FILTER PINTAR",
+      "layout_template": "floor_perspective_action",
+      "layer_composition": {
+        "background_layer": "Ruang kendali siang cerah biru langit-emerald 9:16 penuh",
+        "midground_layer": "Perisai radar otak meredam sinyal internal hijau & membunyikan sinyal eksternal kuning bersama zulfi_senyum.png",
+        "foreground_layer": "Stempel kuning 'FILTER PINTAR OTAK' membanting di frame 98"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_senyum.png",
+        "expression_context": "senyum",
+        "placement": "in_scene_actor"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_filter",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "perisai_siaga",
+          "suggested_sfx": "chime",
+          "offset_frame": 98
+        }
+      ],
+      "animation_preset": {
+        "entrance": "whip_slide",
+        "exit": "hard_cut",
+        "camera_motion": "slow_zoom_in",
+        "camera_shake_frame": 98,
+        "stamp_style": "yellow_pill",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 165,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 98,
+          "props": 4
+        },
+        "svg_animation_plan": "Perisai pelindung berdenyut positif menyaring sentuhan rutin diri sendiri"
+      },
+      "elements": {
+        "headline": "FILTER PINTAR OTAK",
+        "subtext": "Saring Sendiri, Fokus Bahaya Luar",
+        "highlight_keyword": "siaga",
+        "important_stamp": "FILTER PINTAR OTAK",
+        "callout_value": "SIAGA",
+        "split_labels": [
+          "Sentuhan Sendiri: Redam",
+          "Kejutan Luar: Siaga"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='250' height='250'><path id='shield' d='M100 28 L162 56 V105 C162 142 134 166 100 176 C66 166 38 142 38 105 V56 Z' fill='#FACC15' stroke='#0F172A' strokeWidth='8'/></svg>"
+      }
+    },
+    {
+      "scene_id": 16,
+      "scene_role": "audience_cta",
+      "start_frame": 2721,
+      "duration_frames": 166,
+      "audio_file": "audio/scene_16.mp3",
+      "context_badge_text": "16 • SUARA AUDIENS",
+      "layout_template": "stage_cta_finale",
+      "layer_composition": {
+        "background_layer": "Panggung studio gelap bersih 9:16 penuh + lantai kayu perspektif",
+        "midground_layer": "Maskot zulfi_senyum.png mengacungkan jempol di atas kartu kotak komentar interaktif audiens",
+        "foreground_layer": "Pil kuning 'TULIS IDEMU!' di kanan atas kartu dan tagar #XentraProject"
+      },
+      "mascot_overlay": {
+        "use_mascot": true,
+        "asset_file": "mascot/zulfi_senyum.png",
+        "expression_context": "senyum",
+        "placement": "in_scene_actor"
+      },
+      "sfx_moments": [
+        {
+          "moment": "cut_cta",
+          "suggested_sfx": "whoosh",
+          "offset_frame": 0
+        },
+        {
+          "moment": "cta_chime",
+          "suggested_sfx": "chime",
+          "offset_frame": 73
+        }
+      ],
+      "animation_preset": {
+        "entrance": "whip_zoom",
+        "exit": "hard_cut",
+        "camera_motion": "slow_zoom_in",
+        "camera_shake_frame": null,
+        "stamp_style": "yellow_pill",
+        "spring_config": {
+          "damping": 11,
+          "stiffness": 155,
+          "mass": 0.72
+        },
+        "stagger_delays": {
+          "badge": 0,
+          "stage": 0,
+          "stamp": 18,
+          "props": 4
+        },
+        "svg_animation_plan": "Kursor berkedip di dalam kolom pertanyaan menunggu komentar audiens"
+      },
+      "elements": {
+        "headline": "TULIS IDEMU!",
+        "subtext": "Misteri Tubuh Apa Lagi Berikutnya?",
+        "highlight_keyword": "misteri",
+        "important_stamp": "TULIS IDEMU!",
+        "callout_value": "#XentraProject",
+        "split_labels": [
+          "Bagian Paling Geli",
+          "Ide Topik Berikutnya"
+        ],
+        "svg_asset": "<svg viewBox='0 0 200 200' width='220' height='220'><rect id='commentBox' x='24' y='52' width='152' height='96' rx='18' fill='#FFFFFF' stroke='#0F172A' strokeWidth='8'/></svg>"
+      }
+    }
+  ]
+}
