@@ -1,5 +1,8 @@
+import json
 import os
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -73,6 +76,40 @@ class SceneTimingTests(unittest.TestCase):
             result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
 
         self.assertEqual(result, {"valid": True})
+
+    def test_run_employee_accepts_string_response(self):
+        client = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(
+                    create=lambda **kwargs: '{"valid": true}'
+                )
+            )
+        )
+        with (
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+            patch("run_office.get_client", return_value=client),
+        ):
+            result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+
+        self.assertEqual(result, {"valid": True})
+
+    def test_run_employee_logs_full_invalid_string_response(self):
+        server_error = "GitHub Models error: model temporarily unavailable"
+        client = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(create=lambda **kwargs: server_error)
+            )
+        )
+        output = StringIO()
+        with (
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+            patch("run_office.get_client", return_value=client),
+            redirect_stdout(output),
+            self.assertRaises(json.JSONDecodeError),
+        ):
+            run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+
+        self.assertIn(server_error, output.getvalue())
 
     def test_client_targets_github_models_with_environment_token(self):
         with (
