@@ -206,6 +206,28 @@ def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None
                 model=_model_for_employee(sop_file),
                 **request_options,
             )
+            result_text = (
+                response
+                if isinstance(response, str)
+                else response.choices[0].message.content
+            )
+            if expect_json and isinstance(result_text, str) and result_text.strip():
+                try:
+                    data = json.loads(clean_json_response(result_text))
+                except json.JSONDecodeError:
+                    if attempt == 3:
+                        print(
+                            f"[❌] {name} returned invalid JSON. "
+                            f"Raw response:\n{result_text}"
+                        )
+                        raise
+                    wait_sec = attempt * 5
+                    print(
+                        f"[⚠️] {name} returned invalid JSON; "
+                        f"mencoba ulang dalam {wait_sec} detik."
+                    )
+                    time.sleep(wait_sec)
+                    continue
             break
         except (APIConnectionError, APITimeoutError, APIStatusError) as err:
             retryable = not isinstance(err, APIStatusError) or err.status_code in {
@@ -220,20 +242,9 @@ def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None
             )
             time.sleep(wait_sec)
 
-    if isinstance(response, str):
-        result_text = response
-    else:
-        result_text = response.choices[0].message.content
-
     if not isinstance(result_text, str) or not result_text.strip():
         raise RuntimeError(f"{name} returned an empty or non-text response.")
     if expect_json:
-        cleaned = clean_json_response(result_text)
-        try:
-            data = json.loads(cleaned)
-        except json.JSONDecodeError:
-            print(f"[❌] {name} returned invalid JSON. Raw response:\n{result_text}")
-            raise
         print(f"[✅] {name} selesai (JSON valid).")
         return data
     else:
