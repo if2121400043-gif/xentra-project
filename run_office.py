@@ -18,22 +18,39 @@ from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 # API keys are loaded from process environment or the ignored root .env file.
 
 _client = None
+_fallback_client = None
+FALLBACK_BASE_URL = "https://models.inference.ai.azure.com"
+
+
+def _get_api_key():
+    api_key = os.environ.get("GH_MODELS_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if not api_key:
+        raise RuntimeError(
+            "GH_MODELS_TOKEN or GITHUB_TOKEN is not configured. "
+            "Set one in the process environment or .env."
+        )
+    return api_key
 
 def get_client():
     """Lazily initialize GitHub Models client only when LLM calls are needed."""
     global _client
     if _client is None:
-        api_key = os.environ.get("GH_MODELS_TOKEN") or os.environ.get("GITHUB_TOKEN")
-        if not api_key:
-            raise RuntimeError(
-                "GH_MODELS_TOKEN or GITHUB_TOKEN is not configured. "
-                "Set one in the process environment or .env."
-            )
         _client = OpenAI(
             base_url="https://models.github.ai/inference",
-            api_key=api_key,
+            api_key=_get_api_key(),
         )
     return _client
+
+
+def get_fallback_client():
+    """Lazily initialize the Azure-hosted inference fallback client."""
+    global _fallback_client
+    if _fallback_client is None:
+        _fallback_client = OpenAI(
+            base_url=FALLBACK_BASE_URL,
+            api_key=_get_api_key(),
+        )
+    return _fallback_client
 
 MODEL_JSON_ID = "openai/gpt-4o-mini"
 MODEL_CODE_ID = "openai/gpt-4o"
@@ -172,6 +189,53 @@ def clean_json_response(text):
         text = text[:-3]
     return text.strip()
 
+
+def _request_completion_with_retries(client, name, model, request_options, expect_json):
+    for attempt in range(1, 4):
+        try:
+            response = client.chat.completions.create(
+                model=model,
+                **request_options,
+            )
+            result_text = (
+                response
+                if isinstance(response, str)
+                else response.choices[0].message.content
+            )
+            if not isinstance(result_text, str) or not result_text.strip():
+                raise RuntimeError(f"{name} returned an empty or non-text response.")
+            if expect_json:
+                try:
+                    return result_text, json.loads(clean_json_response(result_text))
+                except json.JSONDecodeError:
+                    if attempt == 3:
+                        print(
+                            f"[❌] {name} returned invalid JSON. "
+                            f"Raw response:\n{result_text}"
+                        )
+                        raise
+                    wait_sec = attempt * 5
+                    print(
+                        f"[⚠️] {name} returned invalid JSON; "
+                        f"mencoba ulang dalam {wait_sec} detik."
+                    )
+                    time.sleep(wait_sec)
+                    continue
+            return result_text, None
+        except (APIConnectionError, APITimeoutError, APIStatusError) as err:
+            retryable = not isinstance(err, APIStatusError) or err.status_code in {
+                408, 409, 429, 500, 502, 503, 504
+            }
+            if not retryable or attempt == 3:
+                raise
+            wait_sec = attempt * 5
+            print(
+                f"[⚠️] GitHub Models sementara gagal; "
+                f"mencoba ulang dalam {wait_sec} detik."
+            )
+            time.sleep(wait_sec)
+
+
 def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None):
     print(f"\n[⏳] {name} sedang bekerja...")
     sop = read_sop(sop_file)
@@ -200,47 +264,27 @@ def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None
     if expect_json:
         request_options["response_format"] = {"type": "json_object"}
 
-    for attempt in range(1, 4):
-        try:
-            response = client.chat.completions.create(
-                model=_model_for_employee(sop_file),
-                **request_options,
-            )
-            result_text = (
-                response
-                if isinstance(response, str)
-                else response.choices[0].message.content
-            )
-            if expect_json and isinstance(result_text, str) and result_text.strip():
-                try:
-                    data = json.loads(clean_json_response(result_text))
-                except json.JSONDecodeError:
-                    if attempt == 3:
-                        print(
-                            f"[❌] {name} returned invalid JSON. "
-                            f"Raw response:\n{result_text}"
-                        )
-                        raise
-                    wait_sec = attempt * 5
-                    print(
-                        f"[⚠️] {name} returned invalid JSON; "
-                        f"mencoba ulang dalam {wait_sec} detik."
-                    )
-                    time.sleep(wait_sec)
-                    continue
-            break
-        except (APIConnectionError, APITimeoutError, APIStatusError) as err:
-            retryable = not isinstance(err, APIStatusError) or err.status_code in {
-                408, 409, 429, 500, 502, 503, 504
-            }
-            if not retryable or attempt == 3:
-                raise
-            wait_sec = attempt * 5
-            print(
-                f"[⚠️] GitHub Models sementara gagal; "
-                f"mencoba ulang dalam {wait_sec} detik."
-            )
-            time.sleep(wait_sec)
+    model = _model_for_employee(sop_file)
+    try:
+        result_text, data = _request_completion_with_retries(
+            client,
+            name,
+            model,
+            request_options,
+            expect_json,
+        )
+    except json.JSONDecodeError:
+        print(
+            f"[⚠️] {name} tetap mengembalikan JSON tidak valid; "
+            "beralih ke Azure-hosted inference."
+        )
+        result_text, data = _request_completion_with_retries(
+            get_fallback_client(),
+            name,
+            model,
+            request_options,
+            expect_json,
+        )
 
     if not isinstance(result_text, str) or not result_text.strip():
         raise RuntimeError(f"{name} returned an empty or non-text response.")

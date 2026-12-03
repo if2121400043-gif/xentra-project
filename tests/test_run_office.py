@@ -4,11 +4,12 @@ import unittest
 from contextlib import redirect_stdout
 from io import StringIO
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from run_office import (
     _escape_text_with_breath_breaks,
     get_client,
+    get_fallback_client,
     _model_for_employee,
     _scene_timing_from_boundaries,
     run_employee,
@@ -112,6 +113,31 @@ class SceneTimingTests(unittest.TestCase):
         self.assertEqual(result, {"valid": True})
         sleep.assert_called_once_with(5)
 
+    def test_run_employee_falls_back_after_primary_json_retries(self):
+        primary_create = Mock(return_value="OK")
+        fallback_create = Mock(return_value='{"valid": true}')
+        primary_client = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(create=primary_create)
+            )
+        )
+        fallback_client = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(create=fallback_create)
+            )
+        )
+        with (
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+            patch("run_office.get_client", return_value=primary_client),
+            patch("run_office.get_fallback_client", return_value=fallback_client),
+            patch("run_office.time.sleep"),
+        ):
+            result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+
+        self.assertEqual(result, {"valid": True})
+        self.assertEqual(primary_create.call_count, 3)
+        fallback_create.assert_called_once()
+
     def test_run_employee_logs_full_invalid_string_response(self):
         server_error = "GitHub Models error: model temporarily unavailable"
         client = SimpleNamespace(
@@ -125,6 +151,7 @@ class SceneTimingTests(unittest.TestCase):
         with (
             patch("run_office.read_sop", return_value="Return valid JSON."),
             patch("run_office.get_client", return_value=client),
+            patch("run_office.get_fallback_client", return_value=client),
             patch("run_office.time.sleep"),
             redirect_stdout(output),
             self.assertRaises(json.JSONDecodeError),
@@ -163,6 +190,19 @@ class SceneTimingTests(unittest.TestCase):
         openai_client.assert_called_once_with(
             base_url="https://models.github.ai/inference",
             api_key="github-token",
+        )
+
+    def test_fallback_client_uses_azure_inference_endpoint(self):
+        with (
+            patch.dict(os.environ, {"GH_MODELS_TOKEN": "models-token"}),
+            patch("run_office._fallback_client", None),
+            patch("run_office.OpenAI") as openai_client,
+        ):
+            get_fallback_client()
+
+        openai_client.assert_called_once_with(
+            base_url="https://models.inference.ai.azure.com",
+            api_key="models-token",
         )
 
 
