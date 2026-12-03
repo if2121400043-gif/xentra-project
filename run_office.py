@@ -34,6 +34,11 @@ SCRIPT_REVISION_MAX_AUDIO_SECONDS = 130.0
 MAX_SCRIPT_DURATION_REVISIONS = 2
 MIN_ACCEPTABLE_AUDIO_SECONDS = 60.0
 MAX_ACCEPTABLE_AUDIO_SECONDS = 130.0
+REMOTION_JSON_ASSETS = {
+    "designSystem.json": "03_concept.json",
+    "scenesBlueprint.json": "05_storyboard.json",
+    "soundDesign.json": "06_sound_design.json",
+}
 _employee_calls_started = 0
 
 
@@ -203,6 +208,24 @@ def save_workspace(filename, content):
 def load_workspace_json(filename):
     with open(os.path.join(WORK_DIR, filename), "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def _sync_remotion_json_assets():
+    source_dir = os.path.join(REMOTION_DIR, "src")
+    os.makedirs(source_dir, exist_ok=True)
+    for destination_name, workspace_name in REMOTION_JSON_ASSETS.items():
+        source_path = os.path.join(WORK_DIR, workspace_name)
+        if not os.path.isfile(source_path):
+            raise FileNotFoundError(
+                f"Required production JSON is missing: {source_path}"
+            )
+        destination_path = os.path.join(source_dir, destination_name)
+        shutil.copy2(source_path, destination_path)
+        print(
+            f"[📄] JSON produksi disinkronkan: "
+            f"{workspace_name} -> src/{destination_name}"
+        )
+
 
 def clean_json_response(text):
     text = text.strip()
@@ -1320,6 +1343,228 @@ def _import_specifier(import_block):
     return side_effect_match.group(2) if side_effect_match else None
 
 
+def _relative_file_exists(root, relative_path):
+    normalized = relative_path.replace("\\", "/").strip("/")
+    actual_paths = {
+        os.path.relpath(os.path.join(directory, filename), root).replace(
+            os.sep, "/"
+        )
+        for directory, _, filenames in os.walk(root)
+        for filename in filenames
+    }
+    return normalized in actual_paths
+
+
+def _workspace_json_import_path(specifier):
+    relative_path = specifier[2:].replace("\\", "/")
+    filename = os.path.basename(relative_path)
+    workspace_path = REMOTION_JSON_ASSETS.get(filename, relative_path)
+    if not _relative_file_exists(WORK_DIR, workspace_path):
+        return None
+    source_root = os.path.join(REMOTION_DIR, "src")
+    absolute_workspace_path = os.path.join(
+        WORK_DIR,
+        *workspace_path.split("/"),
+    )
+    return os.path.relpath(
+        absolute_workspace_path,
+        source_root,
+    ).replace(os.sep, "/")
+
+
+def _missing_json_import_fallback(import_block):
+    stripped_block = import_block.strip()
+    if re.match(r"""^import\s*['"]""", stripped_block):
+        return "\n" if import_block.endswith("\n") else ""
+
+    import_match = re.match(
+        r"""^import\s+(?P<bindings>[\s\S]+?)\s+from\s+"""
+        r"""['"][^'"]+['"]\s*;?$""",
+        stripped_block,
+    )
+    if not import_match:
+        raise RuntimeError(
+            f"Cannot create a safe fallback for missing JSON import: "
+            f"{stripped_block}"
+        )
+
+    declarations = []
+
+    def add_binding_fallback(bindings, type_only=False):
+        bindings = bindings.strip()
+        if not bindings:
+            return
+        if bindings.startswith("type "):
+            type_only = True
+            bindings = bindings[5:].strip()
+
+        if bindings.startswith("* as "):
+            name = bindings[5:].strip()
+            if not re.fullmatch(r"[A-Za-z_$][\w$]*", name):
+                raise RuntimeError(
+                    f"Unsupported JSON namespace import binding: {bindings}"
+                )
+            declaration = (
+                f"type {name} = any;"
+                if type_only
+                else f"const {name}: Record<string, any> = {{}};"
+            )
+            declarations.append(declaration)
+            return
+
+        if bindings.startswith("{") and bindings.endswith("}"):
+            properties = []
+            for item in bindings[1:-1].split(","):
+                item = item.strip()
+                if not item:
+                    continue
+                item_type_only = type_only or item.startswith("type ")
+                if item.startswith("type "):
+                    item = item[5:].strip()
+                named_match = re.fullmatch(
+                    r"(?P<imported>[A-Za-z_$][\w$]*)"
+                    r"(?:\s+as\s+(?P<local>[A-Za-z_$][\w$]*))?",
+                    item,
+                )
+                if not named_match:
+                    raise RuntimeError(
+                        f"Unsupported JSON named import binding: {item}"
+                    )
+                imported_name = named_match.group("imported")
+                local_name = named_match.group("local") or imported_name
+                if item_type_only:
+                    declarations.append(f"type {local_name} = any;")
+                elif local_name == imported_name:
+                    properties.append(imported_name)
+                else:
+                    properties.append(f"{imported_name}: {local_name}")
+            if properties:
+                declarations.append(
+                    "const { "
+                    + ", ".join(properties)
+                    + " } = {} as Record<string, any>;"
+                )
+            return
+
+        if "," in bindings:
+            default_binding, remaining_bindings = bindings.split(",", 1)
+            add_binding_fallback(default_binding, type_only=type_only)
+            add_binding_fallback(remaining_bindings, type_only=type_only)
+            return
+
+        if not re.fullmatch(r"[A-Za-z_$][\w$]*", bindings):
+            raise RuntimeError(
+                f"Unsupported JSON import binding: {bindings}"
+            )
+        declaration = (
+            f"type {bindings} = any;"
+            if type_only
+            else f"const {bindings}: Record<string, any> = {{}};"
+        )
+        declarations.append(declaration)
+
+    add_binding_fallback(import_match.group("bindings"))
+    indentation = re.match(r"^[ \t]*", import_block).group(0)
+    fallback = "\n".join(indentation + line for line in declarations)
+    if fallback and import_block.endswith("\n"):
+        fallback += "\n"
+    return fallback
+
+
+def _sanitize_missing_local_json_imports(tsx_code):
+    source_root = os.path.join(REMOTION_DIR, "src")
+    require_pattern = re.compile(
+        r"""(?P<prefix>\brequire\s*\(\s*)(?P<quote>['"])"""
+        r"""(?P<specifier>\./[^'"]+\.json)(?P=quote)"""
+        r"""(?P<suffix>\s*\))"""
+    )
+
+    def replace_missing_require(match):
+        specifier = match.group("specifier")
+        if _relative_file_exists(source_root, specifier[2:]):
+            return match.group(0)
+        workspace_path = _workspace_json_import_path(specifier)
+        if workspace_path:
+            print(
+                f"[⚠️] JSON require {specifier!r} tidak ada di src/; "
+                f"menggunakan {workspace_path}."
+            )
+            quote = match.group("quote")
+            return (
+                f"{match.group('prefix')}{quote}{workspace_path}{quote}"
+                f"{match.group('suffix')}"
+            )
+        print(
+            f"[⚠️] JSON require {specifier!r} tidak ditemukan; "
+            "menggunakan objek fallback kosong."
+        )
+        return "({} as Record<string, any>)"
+
+    tsx_code = require_pattern.sub(replace_missing_require, tsx_code)
+    lines = tsx_code.splitlines(keepends=True)
+    sanitized_lines = []
+    line_index = 0
+    while line_index < len(lines):
+        if not re.match(r"^[ \t]*import\b", lines[line_index]):
+            sanitized_lines.append(lines[line_index])
+            line_index += 1
+            continue
+
+        import_start = line_index
+        import_lines = [lines[line_index]]
+        line_index += 1
+        specifier = _import_specifier("".join(import_lines))
+        while (
+            specifier is None
+            and line_index < len(lines)
+            and not re.match(r"^[ \t]*import\b", lines[line_index])
+        ):
+            import_lines.append(lines[line_index])
+            line_index += 1
+            specifier = _import_specifier("".join(import_lines))
+
+        if not (
+            specifier
+            and specifier.startswith("./")
+            and specifier.endswith(".json")
+        ):
+            sanitized_lines.extend(lines[import_start:line_index])
+            continue
+        if _relative_file_exists(source_root, specifier[2:]):
+            sanitized_lines.extend(lines[import_start:line_index])
+            continue
+
+        workspace_path = _workspace_json_import_path(specifier)
+        import_block = "".join(lines[import_start:line_index])
+        if workspace_path:
+            quote_match = re.search(r"""(['"])\./[^'"]+\.json\1""", import_block)
+            if quote_match is None:
+                raise RuntimeError(
+                    f"Could not rewrite missing JSON import {specifier!r}."
+                )
+            rewritten_block = (
+                import_block[:quote_match.start()]
+                + quote_match.group(1)
+                + workspace_path
+                + quote_match.group(1)
+                + import_block[quote_match.end():]
+            )
+            sanitized_lines.append(rewritten_block)
+            print(
+                f"[⚠️] JSON import {specifier!r} tidak ada di src/; "
+                f"menggunakan {workspace_path}."
+            )
+        else:
+            sanitized_lines.append(
+                _missing_json_import_fallback(import_block)
+            )
+            print(
+                f"[⚠️] JSON import {specifier!r} tidak ditemukan; "
+                "menggunakan objek fallback kosong."
+            )
+    return "".join(sanitized_lines)
+
+
 def _remove_missing_visual_imports(tsx_code):
     lines = tsx_code.splitlines(keepends=True)
     sanitized_lines = []
@@ -1358,6 +1603,7 @@ def _sanitize_remotion_tsx(tsx_code):
         ": React.ReactElement",
         tsx_code,
     )
+    tsx_code = _sanitize_missing_local_json_imports(tsx_code)
     tsx_code = _remove_missing_visual_imports(tsx_code)
     tsx_code = _sanitize_remotion_static_file_paths(tsx_code)
     tsx_code = _sanitize_remotion_interpolate_options(tsx_code)
@@ -1380,6 +1626,7 @@ def _typecheck_remotion_project():
     print("\n[🔎] Memeriksa TypeScript Remotion sebelum render...")
     target_tsx = os.path.join(REMOTION_DIR, "src", "MainVideo.tsx")
     _sanitize_workspace_public_asset_references()
+    _sync_remotion_json_assets()
     for repair_attempt in range(MAX_TSC_REPAIR_ATTEMPTS + 1):
         _sanitize_remotion_tsx_file(target_tsx)
         result = subprocess.run(
@@ -1437,6 +1684,14 @@ def _typecheck_remotion_project():
             "literal yang terlalu sempit. Narasi utama harus memakai "
             "`staticFile('voiceover.mp3')`; pastikan setiap aset literal, "
             "`asset_file`, dan `sfx_file` benar-benar ada di `public/`.\n"
+            "JSON data harus di-embed atau memakai path "
+            "`../../workspace/03_concept.json`, "
+            "`../../workspace/04_script.json`, "
+            "`../../workspace/05_storyboard.json`, atau "
+            "`../../workspace/06_sound_design.json`. Pipeline hanya "
+            "menjamin JSON lokal `./designSystem.json`, "
+            "`./scenesBlueprint.json`, dan `./soundDesign.json`; jangan "
+            "mengarang import atau require JSON lokal lain.\n"
             "Daftar file asli di remotion_project/src/:\n"
             f"{source_files}\n"
             "Kembalikan JSON QC dengan `clean_tsx_code` berisi file TSX "
@@ -1750,6 +2005,8 @@ def start_production(topic):
         f"Ringkasan scene untuk desain audio (tanpa SVG):\n{json.dumps(dimas_scene_inputs, ensure_ascii=False)}\n\nAset SFX Tersedia:\n{json.dumps(available_sfx, ensure_ascii=False)}"
     )
     save_workspace("06_sound_design.json", dimas_out)
+    _sanitize_workspace_public_asset_references()
+    _sync_remotion_json_assets()
 
     # ══════════════════════════════════════════════════════
     # STEP 7 ➜ Reza (Motion Coder 2.5D — MainVideo.tsx)
@@ -1758,7 +2015,7 @@ def start_production(topic):
     reza_code = run_employee(
         "Reza (Motion Coder 2.5D)", 
         "07_reza_coder.md", 
-        f"Design System 2.5D:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\nScript & Word Timings (tersimpan di workspace/04_script.json):\n{json.dumps(hafidatus_out, ensure_ascii=False)}\n\nScenes Blueprint Berlapis:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\nSound Design Dimas:\n{json.dumps(dimas_out, ensure_ascii=False)}\n\nCatatan Aset Audio & Maskot: Semua file audio per scene sudah tersedia di remotion_project/public/audio/, SFX tersedia di remotion_project/public/sfx/ ({', '.join(available_sfx)}), dan aset maskot Zulfi tersedia di remotion_project/public/mascot/ ({', '.join(available_mascot)}). Komponen maskot siap pakai tersedia di './components/ZulfiMascot' (ZulfiWatermark, ZulfiIntroScene). Terapkan parallax CSS 2.5D (perspective, translate, scale), slow zoom/pan, camera-shake ringan pada stempel poin penting, tanpa Three.js/WebGL agar aman untuk RAM 6GB. Jika mengimpor JSON script, gunakan path '../../workspace/04_script.json'.",
+        f"Design System 2.5D:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\nScript & Word Timings (tersimpan di workspace/04_script.json):\n{json.dumps(hafidatus_out, ensure_ascii=False)}\n\nScenes Blueprint Berlapis:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\nSound Design Dimas:\n{json.dumps(dimas_out, ensure_ascii=False)}\n\nCatatan Aset Audio & Maskot: Semua file audio per scene sudah tersedia di remotion_project/public/audio/, SFX tersedia di remotion_project/public/sfx/ ({', '.join(available_sfx)}), dan aset maskot Zulfi tersedia di remotion_project/public/mascot/ ({', '.join(available_mascot)}). Komponen maskot siap pakai tersedia di './components/ZulfiMascot' (ZulfiWatermark, ZulfiIntroScene). Terapkan parallax CSS 2.5D (perspective, translate, scale), slow zoom/pan, camera-shake ringan pada stempel poin penting, tanpa Three.js/WebGL agar aman untuk RAM 6GB. Data visual/storyboard/sound design boleh di-embed atau diimpor dari `../../workspace/03_concept.json`, `../../workspace/05_storyboard.json`, dan `../../workspace/06_sound_design.json`; script dari `../../workspace/04_script.json`. Jika memilih JSON lokal di `src/`, gunakan hanya `./designSystem.json`, `./scenesBlueprint.json`, atau `./soundDesign.json` yang sudah disiapkan pipeline. Jangan mengarang `require('./*.json')` atau import JSON lokal lain yang tidak ada.",
         expect_json=False
     )
     save_workspace("07_draft_MainVideo.tsx", reza_code)

@@ -20,7 +20,9 @@ from run_office import (
     _rate_limit_wait_seconds,
     _sanitize_remotion_tsx,
     _sanitize_remotion_spring_fps,
+    _sanitize_missing_local_json_imports,
     _sanitize_workspace_public_asset_references,
+    _sync_remotion_json_assets,
     _scene_timing_from_boundaries,
     _synthesize_tts_file,
     _typecheck_remotion_project,
@@ -881,6 +883,93 @@ const sfx = staticFile('sfx/missing.wav');
                 )
             )
 
+    def test_remotion_json_assets_are_copied_from_active_workspace_outputs(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            remotion_dir = os.path.join(temp_dir, "remotion_project")
+            source_dir = os.path.join(remotion_dir, "src")
+            workspace_dir = os.path.join(temp_dir, "workspace")
+            os.makedirs(source_dir)
+            os.makedirs(workspace_dir)
+            expected = {
+                "designSystem.json": {"design_system": {"accent": "#f00"}},
+                "scenesBlueprint.json": {"scenes_blueprint": [{"scene_id": 1}]},
+                "soundDesign.json": {"scene_sfx_events": []},
+            }
+            workspace_sources = {
+                "designSystem.json": "03_concept.json",
+                "scenesBlueprint.json": "05_storyboard.json",
+                "soundDesign.json": "06_sound_design.json",
+            }
+            for destination_name, source_name in workspace_sources.items():
+                with open(
+                    os.path.join(workspace_dir, source_name),
+                    "w",
+                    encoding="utf-8",
+                ) as source_file:
+                    json.dump(expected[destination_name], source_file)
+
+            with (
+                patch("run_office.REMOTION_DIR", remotion_dir),
+                patch("run_office.WORK_DIR", workspace_dir),
+            ):
+                _sync_remotion_json_assets()
+
+            for destination_name, expected_data in expected.items():
+                with open(
+                    os.path.join(source_dir, destination_name),
+                    encoding="utf-8",
+                ) as target_file:
+                    self.assertEqual(json.load(target_file), expected_data)
+
+    def test_missing_local_json_imports_use_workspace_paths_or_typed_fallbacks(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            remotion_dir = os.path.join(temp_dir, "remotion_project")
+            source_dir = os.path.join(remotion_dir, "src")
+            workspace_dir = os.path.join(temp_dir, "workspace")
+            os.makedirs(source_dir)
+            os.makedirs(workspace_dir)
+            for path in (
+                os.path.join(source_dir, "local.json"),
+                os.path.join(workspace_dir, "03_concept.json"),
+                os.path.join(workspace_dir, "05_storyboard.json"),
+            ):
+                with open(path, "w", encoding="utf-8") as data_file:
+                    json.dump({}, data_file)
+
+            source = """const design = require('./designSystem.json');
+const absentRequire = require('./not-created-require.json');
+import blueprint from './05_storyboard.json';
+import local from './local.json';
+import absent from './not-created.json';
+import { tone as paletteTone } from './not-created-2.json';
+"""
+            with (
+                patch("run_office.REMOTION_DIR", remotion_dir),
+                patch("run_office.WORK_DIR", workspace_dir),
+                redirect_stdout(StringIO()),
+            ):
+                sanitized = _sanitize_missing_local_json_imports(source)
+
+        self.assertIn(
+            "require('../../workspace/03_concept.json')",
+            sanitized,
+        )
+        self.assertIn(
+            "const absentRequire = ({} as Record<string, any>);",
+            sanitized,
+        )
+        self.assertIn(
+            "from '../../workspace/05_storyboard.json'",
+            sanitized,
+        )
+        self.assertIn("import local from './local.json';", sanitized)
+        self.assertIn("const absent: Record<string, any> = {};", sanitized)
+        self.assertIn(
+            "const { tone: paletteTone } = {} as Record<string, any>;",
+            sanitized,
+        )
+        self.assertNotIn("from './not-created", sanitized)
+
     def test_remotion_typecheck_runs_before_render_command(self):
         with (
             patch(
@@ -892,9 +981,11 @@ const sfx = staticFile('sfx/missing.wav');
                 return_value=SimpleNamespace(returncode=0, stdout="", stderr=""),
             ) as run,
             patch("run_office._sanitize_workspace_public_asset_references"),
+            patch("run_office._sync_remotion_json_assets") as sync_json_assets,
         ):
             _typecheck_remotion_project()
 
+        sync_json_assets.assert_called_once()
         run.assert_called_once_with(
             "npx tsc --noEmit",
             cwd=REMOTION_DIR,
@@ -921,6 +1012,7 @@ const sfx = staticFile('sfx/missing.wav');
             patch("builtins.open", source_file),
             patch("run_office.os.path.isfile", return_value=False),
             patch("run_office._sanitize_workspace_public_asset_references"),
+            patch("run_office._sync_remotion_json_assets"),
             patch(
                 "run_office.subprocess.run",
                 side_effect=verify_sanitized_source,
@@ -945,6 +1037,7 @@ const sfx = staticFile('sfx/missing.wav');
         with (
             patch("builtins.open", source_file),
             patch("run_office._sanitize_workspace_public_asset_references"),
+            patch("run_office._sync_remotion_json_assets"),
             patch("run_office.subprocess.run", side_effect=compiler_results) as run,
             patch(
                 "run_office.run_employee",
@@ -979,6 +1072,7 @@ const sfx = staticFile('sfx/missing.wav');
         with (
             patch("builtins.open", source_file),
             patch("run_office._sanitize_workspace_public_asset_references"),
+            patch("run_office._sync_remotion_json_assets"),
             patch(
                 "run_office.subprocess.run",
                 side_effect=[failure, failure, failure],
