@@ -4,16 +4,31 @@ import unittest
 from contextlib import redirect_stdout
 from io import StringIO
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from run_office import (
     _escape_text_with_breath_breaks,
     get_client,
-    get_fallback_client,
     _model_for_employee,
     _scene_timing_from_boundaries,
     run_employee,
 )
+
+
+def _make_client(create, status_code=200):
+    completions = SimpleNamespace(
+        create=create,
+        with_raw_response=SimpleNamespace(
+            create=lambda **kwargs: SimpleNamespace(
+                status_code=status_code,
+                parse=lambda: create(**kwargs),
+            )
+        ),
+    )
+    return SimpleNamespace(
+        base_url="https://models.github.ai/inference/",
+        chat=SimpleNamespace(completions=completions),
+    )
 
 
 class SceneTimingTests(unittest.TestCase):
@@ -56,18 +71,14 @@ class SceneTimingTests(unittest.TestCase):
         self.assertEqual(_model_for_employee("04_hafidatus_script.md"), "openai/gpt-4o-mini")
 
     def test_run_employee_uses_chat_completions_and_json_mode(self):
-        client = SimpleNamespace(
-            chat=SimpleNamespace(
-                completions=SimpleNamespace(
-                    create=lambda **kwargs: SimpleNamespace(
-                        choices=[
-                            SimpleNamespace(
-                                message=SimpleNamespace(content='{"valid": true}')
-                            )
-                        ],
-                        request=kwargs,
+        client = _make_client(
+            lambda **kwargs: SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content='{"valid": true}')
                     )
-                )
+                ],
+                request=kwargs,
             )
         )
         with (
@@ -79,13 +90,7 @@ class SceneTimingTests(unittest.TestCase):
         self.assertEqual(result, {"valid": True})
 
     def test_run_employee_accepts_string_response(self):
-        client = SimpleNamespace(
-            chat=SimpleNamespace(
-                completions=SimpleNamespace(
-                    create=lambda **kwargs: '{"valid": true}'
-                )
-            )
-        )
+        client = _make_client(lambda **kwargs: '{"valid": true}')
         with (
             patch("run_office.read_sop", return_value="Return valid JSON."),
             patch("run_office.get_client", return_value=client),
@@ -96,13 +101,7 @@ class SceneTimingTests(unittest.TestCase):
 
     def test_run_employee_retries_invalid_json_response(self):
         responses = iter(["OK", '{"valid": true}'])
-        client = SimpleNamespace(
-            chat=SimpleNamespace(
-                completions=SimpleNamespace(
-                    create=lambda **kwargs: next(responses)
-                )
-            )
-        )
+        client = _make_client(lambda **kwargs: next(responses))
         with (
             patch("run_office.read_sop", return_value="Return valid JSON."),
             patch("run_office.get_client", return_value=client),
@@ -113,45 +112,13 @@ class SceneTimingTests(unittest.TestCase):
         self.assertEqual(result, {"valid": True})
         sleep.assert_called_once_with(5)
 
-    def test_run_employee_falls_back_after_primary_json_retries(self):
-        primary_create = Mock(return_value="OK")
-        fallback_create = Mock(return_value='{"valid": true}')
-        primary_client = SimpleNamespace(
-            chat=SimpleNamespace(
-                completions=SimpleNamespace(create=primary_create)
-            )
-        )
-        fallback_client = SimpleNamespace(
-            chat=SimpleNamespace(
-                completions=SimpleNamespace(create=fallback_create)
-            )
-        )
-        with (
-            patch("run_office.read_sop", return_value="Return valid JSON."),
-            patch("run_office.get_client", return_value=primary_client),
-            patch("run_office.get_fallback_client", return_value=fallback_client),
-            patch("run_office.time.sleep"),
-        ):
-            result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
-
-        self.assertEqual(result, {"valid": True})
-        self.assertEqual(primary_create.call_count, 3)
-        fallback_create.assert_called_once()
-
     def test_run_employee_logs_full_invalid_string_response(self):
         server_error = "GitHub Models error: model temporarily unavailable"
-        client = SimpleNamespace(
-            chat=SimpleNamespace(
-                completions=SimpleNamespace(
-                    create=lambda **kwargs: server_error
-                )
-            )
-        )
+        client = _make_client(lambda **kwargs: server_error)
         output = StringIO()
         with (
             patch("run_office.read_sop", return_value="Return valid JSON."),
             patch("run_office.get_client", return_value=client),
-            patch("run_office.get_fallback_client", return_value=client),
             patch("run_office.time.sleep"),
             redirect_stdout(output),
             self.assertRaises(json.JSONDecodeError),
@@ -159,6 +126,29 @@ class SceneTimingTests(unittest.TestCase):
             run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
 
         self.assertIn(server_error, output.getvalue())
+        self.assertIn(
+            "Request URL: https://models.github.ai/inference/chat/completions",
+            output.getvalue(),
+        )
+        self.assertIn("HTTP status: 200", output.getvalue())
+
+    def test_logs_status_when_raw_http_body_is_not_json(self):
+        client = _make_client(lambda **kwargs: "OK", status_code=200)
+        output = StringIO()
+        with (
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+            patch("run_office.get_client", return_value=client),
+            patch("run_office.time.sleep"),
+            redirect_stdout(output),
+            self.assertRaises(json.JSONDecodeError),
+        ):
+            run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+
+        self.assertIn(
+            "Request URL: https://models.github.ai/inference/chat/completions",
+            output.getvalue(),
+        )
+        self.assertIn("HTTP status: 200", output.getvalue())
 
     def test_client_prefers_github_models_token(self):
         with (
@@ -191,20 +181,6 @@ class SceneTimingTests(unittest.TestCase):
             base_url="https://models.github.ai/inference",
             api_key="github-token",
         )
-
-    def test_fallback_client_uses_azure_inference_endpoint(self):
-        with (
-            patch.dict(os.environ, {"GH_MODELS_TOKEN": "models-token"}),
-            patch("run_office._fallback_client", None),
-            patch("run_office.OpenAI") as openai_client,
-        ):
-            get_fallback_client()
-
-        openai_client.assert_called_once_with(
-            base_url="https://models.inference.ai.azure.com",
-            api_key="models-token",
-        )
-
 
 class SsmlFormattingTests(unittest.TestCase):
     def test_escapes_text_and_adds_breaths_after_sentence_endings(self):
