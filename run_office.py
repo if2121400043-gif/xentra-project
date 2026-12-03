@@ -24,6 +24,7 @@ AZURE_OPENAI_DEPLOYMENT = "gpt-4.1-mini"
 AZURE_OPENAI_API_VERSION = "2024-08-01-preview"
 RETRYABLE_STATUS_CODES = {408, 409, 429, 500, 502, 503, 504}
 MAX_REQUEST_RETRIES = 6
+MAX_TSC_REPAIR_ATTEMPTS = 2
 EMPLOYEE_REQUEST_INTERVAL_SECONDS = 5
 DEFAULT_RATE_LIMIT_WAIT_SECONDS = 25
 TOKEN_RATE_LIMIT_WAIT_SECONDS = 62
@@ -934,12 +935,62 @@ def _sanitize_remotion_spring_fps(tsx_code):
 
 def _typecheck_remotion_project():
     print("\n[🔎] Memeriksa TypeScript Remotion sebelum render...")
-    subprocess.run(
-        "npx tsc --noEmit",
-        cwd=REMOTION_DIR,
-        shell=True,
-        check=True,
-    )
+    target_tsx = os.path.join(REMOTION_DIR, "src", "MainVideo.tsx")
+    for repair_attempt in range(MAX_TSC_REPAIR_ATTEMPTS + 1):
+        result = subprocess.run(
+            "npx tsc --noEmit",
+            cwd=REMOTION_DIR,
+            shell=True,
+            capture_output=True,
+            text=True,
+        )
+        diagnostics = "\n".join(
+            output.strip()
+            for output in (result.stdout, result.stderr)
+            if output and output.strip()
+        )
+        if result.returncode == 0:
+            if diagnostics:
+                print(diagnostics)
+            print("[✅] TypeScript Remotion lulus.")
+            return
+
+        diagnostics = (
+            f"tsc exit code: {result.returncode}\n"
+            f"{diagnostics or '(no compiler output)'}"
+        )
+        print(
+            f"[⚠️] TypeScript gagal (percobaan {repair_attempt + 1}/"
+            f"{MAX_TSC_REPAIR_ATTEMPTS + 1}).\n{diagnostics}"
+        )
+        if repair_attempt == MAX_TSC_REPAIR_ATTEMPTS:
+            raise RuntimeError(
+                "Remotion TypeScript check failed after "
+                f"{MAX_TSC_REPAIR_ATTEMPTS} Bima repairs:\n{diagnostics}"
+            )
+
+        with open(target_tsx, "r", encoding="utf-8") as source_file:
+            current_tsx = source_file.read()
+        repair_result = run_employee(
+            "Bima (QC & Render)",
+            "08_bima_qc.md",
+            "Perbaiki MainVideo.tsx agar lolos `npx tsc --noEmit`. "
+            "Ikuti kontrak props komponen helper yang tercantum di SOP. "
+            "Kembalikan JSON QC dengan `clean_tsx_code` berisi file TSX "
+            "lengkap yang telah diperbaiki.\n\n"
+            f"Output error TypeScript:\n{diagnostics}\n\n"
+            f"Kode MainVideo.tsx saat ini:\n{current_tsx}",
+            expect_json=True,
+        )
+        repaired_tsx = repair_result.get("clean_tsx_code")
+        if not isinstance(repaired_tsx, str) or not repaired_tsx.strip():
+            raise RuntimeError(
+                "Bima's TypeScript repair did not include non-empty "
+                "`clean_tsx_code`."
+            )
+        repaired_tsx = _sanitize_remotion_spring_fps(repaired_tsx)
+        with open(target_tsx, "w", encoding="utf-8") as target_file:
+            target_file.write(repaired_tsx)
 
 
 def render_final_video(project_id):

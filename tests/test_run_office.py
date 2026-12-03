@@ -5,7 +5,8 @@ import urllib.error
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
-from unittest.mock import Mock, patch
+from types import SimpleNamespace
+from unittest.mock import Mock, mock_open, patch
 
 from run_office import (
     REMOTION_DIR,
@@ -729,15 +730,74 @@ const ignored = 'spring({fps,})';
         self.assertNotIn("fps: maybeUndefined", sanitized)
 
     def test_remotion_typecheck_runs_before_render_command(self):
-        with patch("run_office.subprocess.run") as run:
+        with patch(
+            "run_office.subprocess.run",
+            return_value=SimpleNamespace(returncode=0, stdout="", stderr=""),
+        ) as run:
             _typecheck_remotion_project()
 
         run.assert_called_once_with(
             "npx tsc --noEmit",
             cwd=REMOTION_DIR,
             shell=True,
-            check=True,
+            capture_output=True,
+            text=True,
         )
+
+    def test_remotion_typecheck_repairs_with_bima_and_rechecks(self):
+        source_file = mock_open(read_data="const OldMainVideo = () => null;")
+        compiler_results = [
+            SimpleNamespace(
+                returncode=2,
+                stdout="",
+                stderr="src/MainVideo.tsx(1,1): error TS2322",
+            ),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+        ]
+        repaired_source = "const Stamp = () => spring({ frame, fps });"
+
+        with (
+            patch("builtins.open", source_file),
+            patch("run_office.subprocess.run", side_effect=compiler_results) as run,
+            patch(
+                "run_office.run_employee",
+                return_value={"clean_tsx_code": repaired_source},
+            ) as bima,
+        ):
+            _typecheck_remotion_project()
+
+        self.assertEqual(run.call_count, 2)
+        bima.assert_called_once()
+        self.assertEqual(bima.call_args.args[0:2], ("Bima (QC & Render)", "08_bima_qc.md"))
+        prompt = bima.call_args.args[2]
+        self.assertIn("error TS2322", prompt)
+        self.assertIn("const OldMainVideo", prompt)
+        self.assertTrue(bima.call_args.kwargs["expect_json"])
+        self.assertIn("fps: 60", source_file().write.call_args.args[0])
+
+    def test_remotion_typecheck_stops_after_two_bima_repairs(self):
+        source_file = mock_open(read_data="const OldMainVideo = () => null;")
+        failure = SimpleNamespace(
+            returncode=2,
+            stdout="",
+            stderr="src/MainVideo.tsx(1,1): error TS2322",
+        )
+        with (
+            patch("builtins.open", source_file),
+            patch(
+                "run_office.subprocess.run",
+                side_effect=[failure, failure, failure],
+            ) as run,
+            patch(
+                "run_office.run_employee",
+                return_value={"clean_tsx_code": "const MainVideo = () => null;"},
+            ) as bima,
+            self.assertRaisesRegex(RuntimeError, "after 2 Bima repairs"),
+        ):
+            _typecheck_remotion_project()
+
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual(bima.call_count, 2)
 
     def test_remotion_render_typechecks_before_rendering(self):
         order = []
