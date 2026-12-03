@@ -23,10 +23,11 @@ def get_client():
     """Lazily initialize GitHub Models client only when LLM calls are needed."""
     global _client
     if _client is None:
-        api_key = os.environ.get("GITHUB_TOKEN")
+        api_key = os.environ.get("GH_MODELS_TOKEN") or os.environ.get("GITHUB_TOKEN")
         if not api_key:
             raise RuntimeError(
-                "GITHUB_TOKEN is not configured. Set it in the process environment or .env."
+                "GH_MODELS_TOKEN or GITHUB_TOKEN is not configured. "
+                "Set one in the process environment or .env."
             )
         _client = OpenAI(
             base_url="https://models.github.ai/inference",
@@ -190,7 +191,6 @@ def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None
 
     client = get_client()
     request_options = {
-        "model": _model_for_employee(sop_file),
         "messages": [
             {"role": "system", "content": sop},
             {"role": "user", "content": contents},
@@ -202,7 +202,10 @@ def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None
 
     for attempt in range(1, 4):
         try:
-            response = client.chat.completions.create(**request_options)
+            response = client.chat.completions.create(
+                model=_model_for_employee(sop_file),
+                **request_options,
+            )
             break
         except (APIConnectionError, APITimeoutError, APIStatusError) as err:
             retryable = not isinstance(err, APIStatusError) or err.status_code in {

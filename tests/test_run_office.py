@@ -111,9 +111,15 @@ class SceneTimingTests(unittest.TestCase):
 
         self.assertIn(server_error, output.getvalue())
 
-    def test_client_targets_github_models_with_environment_token(self):
+    def test_client_prefers_github_models_token(self):
         with (
-            patch.dict(os.environ, {"GITHUB_TOKEN": "unit-test-token"}),
+            patch.dict(
+                os.environ,
+                {
+                    "GH_MODELS_TOKEN": "models-token",
+                    "GITHUB_TOKEN": "github-token",
+                },
+            ),
             patch("run_office._client", None),
             patch("run_office.OpenAI") as openai_client,
         ):
@@ -121,7 +127,20 @@ class SceneTimingTests(unittest.TestCase):
 
         openai_client.assert_called_once_with(
             base_url="https://models.github.ai/inference",
-            api_key="unit-test-token",
+            api_key="models-token",
+        )
+
+    def test_client_falls_back_to_github_token(self):
+        with (
+            patch.dict(os.environ, {"GH_MODELS_TOKEN": "", "GITHUB_TOKEN": "github-token"}),
+            patch("run_office._client", None),
+            patch("run_office.OpenAI") as openai_client,
+        ):
+            get_client()
+
+        openai_client.assert_called_once_with(
+            base_url="https://models.github.ai/inference",
+            api_key="github-token",
         )
 
 
