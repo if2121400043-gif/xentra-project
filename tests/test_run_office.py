@@ -8,10 +8,12 @@ from io import StringIO
 from unittest.mock import patch
 
 from run_office import (
+    _build_hafidatus_revision_prompt,
     _compact_dimas_scenes,
     _compact_kevin_context,
     _compact_tara_input,
     _escape_text_with_breath_breaks,
+    _generate_voiceover_with_revisions,
     _rate_limit_wait_seconds,
     _scene_timing_from_boundaries,
     _synthesize_tts_file,
@@ -114,6 +116,126 @@ class SceneTimingTests(unittest.TestCase):
             generate_scene_voiceovers(script_data)
 
         self.assertEqual(script_data["full_tts_script"], "Halo dunia! Ini fakta.")
+
+    def test_generate_scene_voiceovers_accepts_relaxed_duration_bounds(self):
+        script_data = {
+            "scenes": [{"scene_id": 1, "voiceover_text": "Halo dunia"}],
+        }
+        with (
+            patch("run_office.os.makedirs"),
+            patch("run_office.os.path.exists", return_value=False),
+            patch(
+                "run_office._synthesize_tts_file",
+                return_value=(70.54, [0, 10_000_000]),
+            ),
+            patch("run_office.os.replace"),
+        ):
+            result = generate_scene_voiceovers(script_data, fps=60)
+
+        self.assertEqual(result["audio_duration_seconds"], 70.54)
+        self.assertEqual(result["total_frames"], 4233)
+
+    def test_duration_revisions_retry_twice_and_accept_70_to_89_seconds(self):
+        script_data = {
+            "full_tts_script": "Outdated script.",
+            "scenes": [{
+                "scene_id": 1,
+                "voiceover_text": "Naskah awal singkat.",
+                "tts_phonetic_text": "Tidak sejajar tokennya",
+            }],
+        }
+        durations = iter((70.54, 72.0, 70.54))
+        revision_calls = []
+
+        def fake_generate(script, **kwargs):
+            self.assertFalse(kwargs["validate_duration"])
+            self.assertEqual(
+                script["full_tts_script"],
+                " ".join(
+                    scene["voiceover_text"].strip()
+                    for scene in script["scenes"]
+                    if scene.get("voiceover_text")
+                ),
+            )
+            for scene in script["scenes"]:
+                self.assertEqual(
+                    len(scene["tts_phonetic_text"].split()),
+                    len(scene["voiceover_text"].split()),
+                )
+            script["audio_duration_seconds"] = next(durations)
+            return script
+
+        def revise_script(previous_output, audio_seconds):
+            revision_calls.append((previous_output, audio_seconds))
+            return {
+                "full_tts_script": "Must be rebuilt.",
+                "scenes": [{
+                    "scene_id": 1,
+                    "voiceover_text": f"Revisi {len(revision_calls)} lebih detail.",
+                    "tts_phonetic_text": "wrong token count",
+                }],
+            }
+
+        with patch(
+            "run_office.generate_scene_voiceovers",
+            side_effect=fake_generate,
+        ) as generate:
+            result = _generate_voiceover_with_revisions(
+                script_data,
+                revise_script,
+                fps=60,
+            )
+
+        self.assertEqual(generate.call_count, 3)
+        self.assertEqual(len(revision_calls), 2)
+        self.assertEqual(revision_calls[0][1], 70.54)
+        self.assertEqual(revision_calls[1][1], 72.0)
+        self.assertEqual(
+            revision_calls[0][0]["full_tts_script"],
+            "Naskah awal singkat.",
+        )
+        self.assertEqual(
+            revision_calls[1][0]["full_tts_script"],
+            "Revisi 1 lebih detail.",
+        )
+        self.assertEqual(result["audio_duration_seconds"], 70.54)
+
+    def test_duration_revision_final_bound_raises_below_65_seconds(self):
+        script_data = {
+            "scenes": [{"scene_id": 1, "voiceover_text": "Naskah singkat."}],
+        }
+        durations = iter((70.0, 70.0, 64.99))
+
+        def fake_generate(script, **kwargs):
+            script["audio_duration_seconds"] = next(durations)
+            return script
+
+        with (
+            patch(
+                "run_office.generate_scene_voiceovers",
+                side_effect=fake_generate,
+            ),
+            self.assertRaisesRegex(ValueError, "expected 65.0-125.0s"),
+        ):
+            _generate_voiceover_with_revisions(
+                script_data,
+                lambda previous, duration: script_data,
+            )
+
+    def test_hafidatus_duration_revision_prompt_includes_duration_and_previous_json(self):
+        previous_output = {
+            "scenes": [{"scene_id": 1, "voiceover_text": "Naskah sebelumnya."}],
+        }
+
+        short_prompt = _build_hafidatus_revision_prompt(previous_output, 70.54)
+        long_prompt = _build_hafidatus_revision_prompt(previous_output, 121.25)
+
+        self.assertIn("Durasi audio saat ini 70.54 detik", short_prompt)
+        self.assertIn("tambah 3-4 adegan detail", short_prompt)
+        self.assertIn("230-260 kata", short_prompt)
+        self.assertIn(json.dumps(previous_output, ensure_ascii=False), short_prompt)
+        self.assertIn("Durasi audio saat ini 121.25 detik", long_prompt)
+        self.assertIn("ringkas pengulangan", long_prompt)
 
     def test_synthesis_replaces_phonetics_with_mismatched_token_count(self):
         scene = {

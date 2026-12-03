@@ -27,6 +27,11 @@ MAX_REQUEST_RETRIES = 6
 EMPLOYEE_REQUEST_INTERVAL_SECONDS = 5
 DEFAULT_RATE_LIMIT_WAIT_SECONDS = 25
 TOKEN_RATE_LIMIT_WAIT_SECONDS = 62
+SCRIPT_REVISION_MIN_AUDIO_SECONDS = 85.0
+SCRIPT_REVISION_MAX_AUDIO_SECONDS = 120.0
+MAX_SCRIPT_DURATION_REVISIONS = 2
+MIN_ACCEPTABLE_AUDIO_SECONDS = 65.0
+MAX_ACCEPTABLE_AUDIO_SECONDS = 125.0
 _employee_calls_started = 0
 
 
@@ -127,6 +132,17 @@ def _build_phonetic_text(scene):
         word = match.group(0)
         return PHONETIC_TTS_MAP.get(word.lower(), word)
     return re.sub(r"[A-Za-z][A-Za-z0-9'-]*", _replace_word, text)
+
+
+def _sync_scene_phonetic_texts(script_data):
+    for scene in script_data.get("scenes", []):
+        display_text = scene.get("voiceover_text", "")
+        phonetic_text = scene.get("tts_phonetic_text", "")
+        if (
+            isinstance(display_text, str)
+            and len(phonetic_text.split()) != len(display_text.split())
+        ):
+            scene["tts_phonetic_text"] = display_text
 
 
 def _escape_text_with_breath_breaks(text):
@@ -410,14 +426,12 @@ def _synthesize_tts_file(
     full_words = word_pattern.findall(full_text)
     display_words = []
     spoken_words = []
+    _sync_scene_phonetic_texts(script_data)
     for scene in scenes:
         display = scene.get("voiceover_text", "").strip()
         if not display:
             raise ValueError(f"Scene {scene.get('scene_id')} has no voiceover_text.")
         scene_display_words = word_pattern.findall(display)
-        phonetic_text = scene.get("tts_phonetic_text", "")
-        if len(phonetic_text.split()) != len(display.split()):
-            scene["tts_phonetic_text"] = display
         phonetic = _build_phonetic_text(scene)
         scene_spoken_words = word_pattern.findall(phonetic)
         if len(scene_display_words) != len(scene_spoken_words):
@@ -612,8 +626,79 @@ def _sync_full_tts_script(script_data):
     )
 
 
+def _build_hafidatus_revision_prompt(previous_output, audio_seconds):
+    if audio_seconds < SCRIPT_REVISION_MIN_AUDIO_SECONDS:
+        duration_guidance = (
+            f"Durasi audio saat ini {audio_seconds:.2f} detik, masih kurang "
+            "dari target 90-120 detik; perluas narasi tiap adegan atau tambah "
+            "3-4 adegan detail baru hingga total naskah mencapai 230-260 kata."
+        )
+    else:
+        duration_guidance = (
+            f"Durasi audio saat ini {audio_seconds:.2f} detik, melebihi target "
+            "90-120 detik; ringkas pengulangan dan padatkan narasi hingga total "
+            "naskah mencapai 230-260 kata."
+        )
+    return (
+        "Revisi output Hafidatus sebelumnya agar memenuhi durasi dan panjang "
+        "naskah berikut. Pertahankan fakta yang sudah terverifikasi, struktur "
+        "Hook-First, sinkronisasi subtitle, dan keluarkan hanya raw JSON valid. "
+        "Hasil revisi wajib berisi 12-15 adegan dan total 230-260 kata pada "
+        "gabungan voiceover_text.\n\n"
+        f"{duration_guidance}\n\n"
+        "Output JSON Hafidatus sebelumnya:\n"
+        f"{json.dumps(previous_output, ensure_ascii=False)}"
+    )
+
+
+def _generate_voiceover_with_revisions(script_data, revise_script, fps=FPS):
+    revision_count = 0
+    while True:
+        _sync_full_tts_script(script_data)
+        _sync_scene_phonetic_texts(script_data)
+        previous_output = json.loads(
+            json.dumps(script_data, ensure_ascii=False)
+        )
+        script_data = generate_scene_voiceovers(
+            script_data,
+            fps=fps,
+            min_duration_seconds=MIN_ACCEPTABLE_AUDIO_SECONDS,
+            max_duration_seconds=MAX_ACCEPTABLE_AUDIO_SECONDS,
+            validate_duration=False,
+        )
+        audio_seconds = script_data["audio_duration_seconds"]
+        if (
+            SCRIPT_REVISION_MIN_AUDIO_SECONDS
+            <= audio_seconds
+            <= SCRIPT_REVISION_MAX_AUDIO_SECONDS
+        ):
+            return script_data
+        if revision_count >= MAX_SCRIPT_DURATION_REVISIONS:
+            _validate_audio_duration(
+                audio_seconds,
+                MIN_ACCEPTABLE_AUDIO_SECONDS,
+                MAX_ACCEPTABLE_AUDIO_SECONDS,
+            )
+            return script_data
+        script_data = revise_script(previous_output, audio_seconds)
+        revision_count += 1
+
+
+def _validate_audio_duration(audio_seconds, min_duration_seconds, max_duration_seconds):
+    if not min_duration_seconds <= audio_seconds <= max_duration_seconds:
+        raise ValueError(
+            f"Azure voiceover duration is {audio_seconds:.2f}s; expected "
+            f"{min_duration_seconds:.1f}-{max_duration_seconds:.1f}s. "
+            "Adjust the script and retry."
+        )
+
+
 def generate_scene_voiceovers(
-    script_data, fps=FPS, min_duration_seconds=90, max_duration_seconds=120
+    script_data,
+    fps=FPS,
+    min_duration_seconds=MIN_ACCEPTABLE_AUDIO_SECONDS,
+    max_duration_seconds=MAX_ACCEPTABLE_AUDIO_SECONDS,
+    validate_duration=True,
 ):
     _sync_full_tts_script(script_data)
     print("\n[🎙️] Mengirim full_tts_script ke Azure AI Speech...")
@@ -625,12 +710,11 @@ def generate_scene_voiceovers(
             script_data, pending_path
         )
         total_frames = math.ceil(audio_seconds * fps)
-        min_frames = math.ceil(min_duration_seconds * fps)
-        max_frames = math.floor(max_duration_seconds * fps)
-        if not min_frames <= total_frames <= max_frames:
-            raise ValueError(
-                f"Azure voiceover duration is {audio_seconds:.2f}s; expected "
-                f"{min_duration_seconds}-{max_duration_seconds}s. Adjust the script and retry."
+        if validate_duration:
+            _validate_audio_duration(
+                audio_seconds,
+                min_duration_seconds,
+                max_duration_seconds,
             )
         os.replace(pending_path, voiceover_path)
     finally:
@@ -658,6 +742,7 @@ def generate_scene_voiceovers(
         )
 
     script_data["total_frames"] = total_frames
+    script_data["audio_duration_seconds"] = audio_seconds
     script_data["audio_sync_mode"] = "azure_bookmark_word_boundaries"
     script_data["word_timings_are_estimated"] = False
     script_data["voiceover_file"] = "voiceover.mp3"
@@ -731,8 +816,8 @@ def run_tts_only():
     synced = generate_scene_voiceovers(
         script_data,
         fps=constraints.get("fps", FPS),
-        min_duration_seconds=constraints.get("min_duration_seconds", 90),
-        max_duration_seconds=constraints.get("max_duration_seconds", 120),
+        min_duration_seconds=MIN_ACCEPTABLE_AUDIO_SECONDS,
+        max_duration_seconds=MAX_ACCEPTABLE_AUDIO_SECONDS,
     )
     save_workspace("04_script.json", synced)
     return synced
@@ -907,18 +992,20 @@ def start_production(topic):
         "04_hafidatus_script.md", 
         f"Brief CIO:\n{json.dumps(zulfi_out, ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nKonsep Kreatif Zibyan:\n{json.dumps(zibyan_out, ensure_ascii=False)}"
     )
-    hafidatus_out["full_tts_script"] = " ".join(
-        scene["voiceover_text"].strip()
-        for scene in hafidatus_out["scenes"]
-        if scene.get("voiceover_text")
-    )
     technical_constraints = zulfi_out.get("technical_constraints", {})
     fps = technical_constraints.get("fps", FPS)
-    hafidatus_out = generate_scene_voiceovers(
+
+    def revise_hafidatus(previous_output, audio_seconds):
+        return run_employee(
+            "Hafidatus (Produser Naskah)",
+            "04_hafidatus_script.md",
+            _build_hafidatus_revision_prompt(previous_output, audio_seconds),
+        )
+
+    hafidatus_out = _generate_voiceover_with_revisions(
         hafidatus_out,
+        revise_hafidatus,
         fps=fps,
-        min_duration_seconds=technical_constraints.get("min_duration_seconds", 90),
-        max_duration_seconds=technical_constraints.get("max_duration_seconds", 120),
     )
     save_workspace("04_script.json", hafidatus_out)
 
