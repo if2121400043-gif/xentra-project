@@ -574,9 +574,18 @@ def _scene_timing_from_boundaries(scenes, boundary_ticks, total_frames, fps):
     return scene_timings
 
 
+def _sync_full_tts_script(script_data):
+    script_data["full_tts_script"] = " ".join(
+        scene["voiceover_text"].strip()
+        for scene in script_data["scenes"]
+        if scene.get("voiceover_text")
+    )
+
+
 def generate_scene_voiceovers(
     script_data, fps=FPS, min_duration_seconds=90, max_duration_seconds=120
 ):
+    _sync_full_tts_script(script_data)
     print("\n[🎙️] Mengirim full_tts_script ke Azure AI Speech...")
     voiceover_path = os.path.join(REMOTION_DIR, "public", "voiceover.mp3")
     pending_path = f"{voiceover_path}.pending.mp3"
@@ -756,6 +765,11 @@ def start_production(topic):
         "Hafidatus (Produser Naskah)", 
         "04_hafidatus_script.md", 
         f"Brief CIO:\n{json.dumps(zulfi_out, ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nKonsep Kreatif Zibyan:\n{json.dumps(zibyan_out, ensure_ascii=False)}"
+    )
+    hafidatus_out["full_tts_script"] = " ".join(
+        scene["voiceover_text"].strip()
+        for scene in hafidatus_out["scenes"]
+        if scene.get("voiceover_text")
     )
     technical_constraints = zulfi_out.get("technical_constraints", {})
     fps = technical_constraints.get("fps", FPS)

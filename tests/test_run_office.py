@@ -10,6 +10,7 @@ from unittest.mock import patch
 from run_office import (
     _escape_text_with_breath_breaks,
     _scene_timing_from_boundaries,
+    generate_scene_voiceovers,
     log_token_source,
     run_employee,
 )
@@ -78,6 +79,36 @@ class SceneTimingTests(unittest.TestCase):
                 total_frames=30,
                 fps=60,
             )
+
+    def test_generate_scene_voiceovers_rebuilds_full_script_before_synthesis(self):
+        script_data = {
+            "full_tts_script": "Stale generated script",
+            "scenes": [
+                {"voiceover_text": "  Halo dunia!  "},
+                {"voiceover_text": ""},
+                {"voiceover_text": "Ini fakta."},
+            ],
+        }
+
+        def stop_after_synchronizing(script, pending_path):
+            self.assertEqual(
+                script["full_tts_script"],
+                "Halo dunia! Ini fakta.",
+            )
+            raise RuntimeError("stop after verifying synchronization")
+
+        with (
+            patch("run_office.os.makedirs"),
+            patch("run_office.os.path.exists", return_value=False),
+            patch(
+                "run_office._synthesize_tts_file",
+                side_effect=stop_after_synchronizing,
+            ),
+            self.assertRaisesRegex(RuntimeError, "stop after verifying"),
+        ):
+            generate_scene_voiceovers(script_data)
+
+        self.assertEqual(script_data["full_tts_script"], "Halo dunia! Ini fakta.")
 
     def test_run_employee_uses_azure_deployment_url_headers_and_json_mode(self):
         response_body = _completion_body('{"valid": true}')
