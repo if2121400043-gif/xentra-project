@@ -8,7 +8,11 @@ from io import StringIO
 from unittest.mock import patch
 
 from run_office import (
+    _compact_dimas_scenes,
+    _compact_kevin_context,
+    _compact_tara_input,
     _escape_text_with_breath_breaks,
+    _rate_limit_wait_seconds,
     _scene_timing_from_boundaries,
     _synthesize_tts_file,
     generate_scene_voiceovers,
@@ -239,7 +243,7 @@ class SceneTimingTests(unittest.TestCase):
         self.assertEqual(result, {"valid": True})
         sleep.assert_called_once_with(5)
 
-    def test_waits_seven_seconds_between_employee_calls(self):
+    def test_waits_five_seconds_between_employee_calls(self):
         response_body = _completion_body('{"valid": true}')
         with (
             patch.dict(
@@ -262,12 +266,15 @@ class SceneTimingTests(unittest.TestCase):
             run_employee("First", "01_zulfi_cio.md", "Create a brief.")
             run_employee("Second", "02_zibyan_cmo.md", "Create a brief.")
 
-        sleep.assert_called_once_with(7)
+        sleep.assert_called_once_with(5)
 
     def test_run_employee_logs_full_invalid_string_response(self):
         raw_body = _completion_body("OK")
         headers = {"Content-Type": "text/plain", "X-Request-ID": "request-123"}
-        responses = [_FakeHTTPResponse(raw_body, headers=headers) for _ in range(3)]
+        responses = [
+            _FakeHTTPResponse(raw_body, headers=headers)
+            for _ in range(7)
+        ]
         output = StringIO()
         with (
             patch.dict(
@@ -351,6 +358,64 @@ class SceneTimingTests(unittest.TestCase):
         self.assertEqual(result, {"valid": True})
         sleep.assert_called_once_with(42.0)
 
+    def test_token_rate_limit_waits_62_seconds_and_retries_six_times(self):
+        error_body = json.dumps({
+            "error": {"message": "exceeded token rate limit"},
+        })
+
+        def make_rate_limit_error():
+            return urllib.error.HTTPError(
+                "https://azure.example/openai/deployments/gpt-4.1-mini/"
+                "chat/completions?api-version=2024-08-01-preview",
+                429,
+                "Too Many Requests",
+                {
+                    "Retry-After": "30",
+                    "x-ratelimit-remaining-tokens": "0",
+                },
+                io.BytesIO(error_body.encode("utf-8")),
+            )
+
+        output = StringIO()
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "AZURE_OPENAI_KEY": "azure-key",
+                    "AZURE_OPENAI_ENDPOINT": "https://azure.example",
+                },
+            ),
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+            patch(
+                "run_office.urllib.request.urlopen",
+                side_effect=[make_rate_limit_error() for _ in range(7)],
+            ) as urlopen,
+            patch("run_office.time.sleep") as sleep,
+            redirect_stdout(output),
+            self.assertRaisesRegex(RuntimeError, "HTTP 429"),
+        ):
+            run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+
+        self.assertEqual(urlopen.call_count, 7)
+        self.assertEqual(sleep.call_count, 6)
+        self.assertTrue(all(call.args == (62,) for call in sleep.call_args_list))
+
+    def test_token_rate_limit_wait_uses_header_or_error_message(self):
+        self.assertEqual(
+            _rate_limit_wait_seconds(
+                {"Retry-After": "30", "x-ratelimit-remaining-tokens": "0"},
+                "other rate limit",
+            ),
+            62,
+        )
+        self.assertEqual(
+            _rate_limit_wait_seconds(
+                {"Retry-After": "30", "x-ratelimit-remaining-tokens": "1"},
+                "exceeded TOKEN RATE LIMIT",
+            ),
+            62,
+        )
+
     def test_http_429_defaults_to_25_second_retry(self):
         http_error = urllib.error.HTTPError(
             "https://azure.example/openai/deployments/gpt-4.1-mini/"
@@ -380,6 +445,88 @@ class SceneTimingTests(unittest.TestCase):
 
         self.assertEqual(result, {"valid": True})
         sleep.assert_called_once_with(25)
+
+    def test_downstream_payload_summaries_exclude_large_or_duplicate_json(self):
+        script_scenes = [{
+            "scene_id": 1,
+            "start_frame": 0,
+            "duration_frames": 120,
+            "voiceover_text": "Komodo memiliki rahasia.",
+            "visual_direction": "Wide stage with a curious komodo.",
+            "sfx_cue": "ding",
+            "word_timings": [{"word": "Komodo", "start_frame": 0}] * 20,
+            "tts_phonetic_text": "Komo-do",
+        }]
+        svg_asset = f"<svg>{'x' * 20000}</svg>"
+        storyboard = {
+            "safe_zone_margins": {"top": 250},
+            "scenes_blueprint": [{
+                "scene_id": 1,
+                "scene_role": "hook",
+                "start_frame": 0,
+                "duration_frames": 120,
+                "layout_template": "full_stage_wide",
+                "context_badge_text": "01 • KOMODO",
+                "mood": "curious",
+                "sfx_moments": [
+                    {"moment": "stamp", "suggested_sfx": "ding", "offset_frame": 40}
+                ],
+                "animation_preset": {
+                    "camera_shake_frame": 40,
+                    "camera_motion": "slow_zoom_in",
+                },
+                "elements": {
+                    "headline": "RAHASIA KOMODO",
+                    "svg_asset": svg_asset,
+                },
+            }],
+        }
+
+        dimas_scenes = _compact_dimas_scenes(script_scenes, storyboard)
+        tara_input = _compact_tara_input(storyboard, script_scenes)
+        kevin_context = _compact_kevin_context(
+            "Komodo",
+            {
+                "project_metadata": {
+                    "target_audience": "Curious viewers",
+                    "core_objective": "Education",
+                },
+                "unneeded_duplicate": "x" * 20000,
+            },
+            {
+                "concept": {
+                    "angle_title": "The Komodo secret",
+                    "hook_mechanism": "A surprising fact",
+                    "closing_audience_prompt": "What next?",
+                },
+                "content_outline": ["Fact one"],
+                "unneeded_duplicate": "x" * 20000,
+            },
+            {
+                "full_tts_script": "Komodo memiliki rahasia.",
+                "scenes": script_scenes,
+            },
+        )
+
+        self.assertEqual(
+            set(dimas_scenes[0]),
+            {
+                "scene_id",
+                "start_frame",
+                "duration_frames",
+                "voiceover_text",
+                "visual_direction",
+                "mood",
+                "sfx_cue",
+                "sfx_moments",
+                "camera_shake_frame",
+            },
+        )
+        self.assertNotIn("svg_asset", json.dumps(dimas_scenes))
+        self.assertNotIn("svg_asset", json.dumps(tara_input))
+        self.assertNotIn("word_timings", json.dumps(tara_input))
+        self.assertNotIn("unneeded_duplicate", json.dumps(kevin_context))
+        self.assertNotIn("scenes", kevin_context)
 
     def test_token_source_log_shows_name_and_length_without_secret(self):
         output = StringIO()

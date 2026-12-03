@@ -23,8 +23,10 @@ from mutagen.mp3 import MP3
 AZURE_OPENAI_DEPLOYMENT = "gpt-4.1-mini"
 AZURE_OPENAI_API_VERSION = "2024-08-01-preview"
 RETRYABLE_STATUS_CODES = {408, 409, 429, 500, 502, 503, 504}
-EMPLOYEE_REQUEST_INTERVAL_SECONDS = 7
+MAX_REQUEST_RETRIES = 6
+EMPLOYEE_REQUEST_INTERVAL_SECONDS = 5
 DEFAULT_RATE_LIMIT_WAIT_SECONDS = 25
+TOKEN_RATE_LIMIT_WAIT_SECONDS = 62
 _employee_calls_started = 0
 
 
@@ -217,6 +219,28 @@ def _retry_after_seconds(response_headers):
         return max(0, (retry_at - datetime.now(timezone.utc)).total_seconds())
 
 
+def _is_token_rate_limited(response_headers, raw_body):
+    remaining_tokens = next(
+        (
+            value
+            for name, value in response_headers.items()
+            if name.casefold() == "x-ratelimit-remaining-tokens"
+        ),
+        None,
+    ) if response_headers else None
+    return (
+        str(remaining_tokens).strip() == "0"
+        or "token rate limit" in raw_body.casefold()
+    )
+
+
+def _rate_limit_wait_seconds(response_headers, raw_body):
+    retry_after = _retry_after_seconds(response_headers)
+    if _is_token_rate_limited(response_headers, raw_body):
+        return max(retry_after, TOKEN_RATE_LIMIT_WAIT_SECONDS)
+    return retry_after
+
+
 def _request_completion_with_retries(name, request_options, expect_json):
     token = _get_api_key()
     request_url = _azure_openai_url()
@@ -227,7 +251,7 @@ def _request_completion_with_retries(name, request_options, expect_json):
         "Content-Type": "application/json",
     }
 
-    for attempt in range(1, 4):
+    for attempt in range(1, MAX_REQUEST_RETRIES + 2):
         print(f"Target URL: {request_url}")
         print(f"Model: {AZURE_OPENAI_DEPLOYMENT}")
         request = urllib.request.Request(
@@ -247,7 +271,7 @@ def _request_completion_with_retries(name, request_options, expect_json):
             raw_body = err.read()
             err.close()
         except (urllib.error.URLError, TimeoutError) as err:
-            if attempt == 3:
+            if attempt == MAX_REQUEST_RETRIES + 1:
                 raise RuntimeError(
                     f"{name} request to {request_url} failed: {err}"
                 ) from err
@@ -261,13 +285,16 @@ def _request_completion_with_retries(name, request_options, expect_json):
         raw_body_text = raw_body.decode("utf-8", errors="replace")
         if status_code != 200:
             _log_http_failure(name, status_code, response_headers, raw_body_text)
-            if status_code not in RETRYABLE_STATUS_CODES or attempt == 3:
+            if (
+                status_code not in RETRYABLE_STATUS_CODES
+                or attempt == MAX_REQUEST_RETRIES + 1
+            ):
                 raise RuntimeError(
                     f"{name} request to {request_url} "
                     f"failed with HTTP {status_code}."
                 )
             wait_sec = (
-                _retry_after_seconds(response_headers)
+                _rate_limit_wait_seconds(response_headers, raw_body_text)
                 if status_code == 429
                 else attempt * 5
             )
@@ -288,7 +315,7 @@ def _request_completion_with_retries(name, request_options, expect_json):
                 return result_text, data
             return result_text, None
         except (json.JSONDecodeError, KeyError, IndexError, TypeError, ValueError) as err:
-            if attempt == 3:
+            if attempt == MAX_REQUEST_RETRIES + 1:
                 _log_http_failure(
                     name,
                     status_code,
@@ -722,6 +749,117 @@ def run_preview_only():
     print(f"[🖼️] Frame preview tersimpan ({sample_frames}): {still_paths}")
     return sample_frames, still_paths
 
+
+def _pick_fields(source, field_names):
+    if not isinstance(source, dict):
+        return {}
+    return {name: source[name] for name in field_names if name in source}
+
+
+def _compact_dimas_scenes(script_scenes, storyboard):
+    storyboard_scenes = {
+        scene.get("scene_id"): scene
+        for scene in storyboard.get("scenes_blueprint", [])
+    }
+    compact_scenes = []
+    for script_scene in script_scenes:
+        scene_id = script_scene.get("scene_id")
+        storyboard_scene = storyboard_scenes.get(scene_id, {})
+        animation = storyboard_scene.get("animation_preset", {})
+        compact_scene = {
+            "scene_id": scene_id,
+            "start_frame": script_scene.get("start_frame"),
+            "duration_frames": script_scene.get("duration_frames"),
+            "voiceover_text": script_scene.get("voiceover_text"),
+            "visual_direction": script_scene.get("visual_direction"),
+            "mood": storyboard_scene.get("mood", script_scene.get("mood")),
+            "sfx_cue": script_scene.get("sfx_cue", storyboard_scene.get("sfx_cue")),
+            "sfx_moments": [
+                _pick_fields(moment, ("moment", "suggested_sfx", "offset_frame"))
+                for moment in storyboard_scene.get("sfx_moments", [])
+            ],
+            "camera_shake_frame": animation.get("camera_shake_frame"),
+        }
+        compact_scenes.append(compact_scene)
+    return compact_scenes
+
+
+def _compact_tara_input(storyboard, script_scenes):
+    compact_storyboard_scenes = []
+    for scene in storyboard.get("scenes_blueprint", []):
+        animation = scene.get("animation_preset", {})
+        elements = scene.get("elements", {})
+        compact_storyboard_scenes.append({
+            **_pick_fields(
+                scene,
+                (
+                    "scene_id",
+                    "scene_role",
+                    "start_frame",
+                    "duration_frames",
+                    "layout_template",
+                    "context_badge_text",
+                ),
+            ),
+            "layer_composition": _pick_fields(
+                scene.get("layer_composition", {}),
+                ("background_layer", "midground_layer", "foreground_layer"),
+            ),
+            "mascot_overlay": _pick_fields(
+                scene.get("mascot_overlay", {}),
+                ("use_mascot", "asset_file", "expression_context", "placement"),
+            ),
+            "animation": _pick_fields(
+                animation,
+                ("camera_motion", "stamp_style", "camera_shake_frame"),
+            ),
+            "elements": _pick_fields(
+                elements,
+                (
+                    "headline",
+                    "subtext",
+                    "highlight_keyword",
+                    "important_stamp",
+                    "callout_value",
+                    "split_labels",
+                ),
+            ),
+        })
+
+    compact_script_scenes = [
+        _pick_fields(
+            scene,
+            (
+                "scene_id",
+                "scene_role",
+                "start_frame",
+                "duration_frames",
+                "voiceover_text",
+                "on_screen_headline",
+                "on_screen_subtext",
+                "highlight_keyword",
+            ),
+        )
+        for scene in script_scenes
+    ]
+    return {
+        "storyboard_scenes": compact_storyboard_scenes,
+        "script_scenes": compact_script_scenes,
+    }
+
+
+def _compact_kevin_context(topic, brief, concept, script):
+    metadata = brief.get("project_metadata", {})
+    concept_details = concept.get("concept", {})
+    return {
+        "topic": topic,
+        "target_audience": metadata.get("target_audience"),
+        "core_objective": metadata.get("core_objective"),
+        "creative_angle": concept_details.get("angle_title"),
+        "full_tts_script": script.get("full_tts_script", ""),
+    }
+
+
 def start_production(topic):
     print("==========================================")
     print("🚀 XENTRA PROJECT MEMULAI PRODUKSI REELS")
@@ -808,12 +946,16 @@ def start_production(topic):
 
     # ══════════════════════════════════════════════════════
     # STEP 6 ➜ Dimas (Audio & Sound Designer)
-    #   Input: 04_script.json (scenes + word_timings), 05_storyboard.json, daftar SFX
+    #   Input: ringkasan scene Hafidatus/Sofi tanpa aset SVG, daftar SFX
     # ══════════════════════════════════════════════════════
+    dimas_scene_inputs = _compact_dimas_scenes(
+        hafidatus_out["scenes"],
+        sofi_out,
+    )
     dimas_out = run_employee(
         "Dimas (Sound Designer)",
         "06_dimas_sound.md",
-        f"Naskah & Timing Scene:\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}\n\nBlueprint 2.5D Sofi:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\nAset SFX Tersedia:\n{json.dumps(available_sfx, ensure_ascii=False)}"
+        f"Ringkasan scene untuk desain audio (tanpa SVG):\n{json.dumps(dimas_scene_inputs, ensure_ascii=False)}\n\nAset SFX Tersedia:\n{json.dumps(available_sfx, ensure_ascii=False)}"
     )
     save_workspace("06_sound_design.json", dimas_out)
 
@@ -833,10 +975,22 @@ def start_production(topic):
     # STEP 8 ➜ Bima (Code QC & Render Engineer — RAM 6GB Safe)
     #   Input: 07_draft_MainVideo.tsx, 04_script.json, daftar SFX & Maskot
     # ══════════════════════════════════════════════════════
+    bima_script_reference = {
+        "total_frames": hafidatus_out.get("total_frames"),
+        "scenes": [
+            {
+                "scene_id": scene["scene_id"],
+                "scene_role": scene.get("scene_role"),
+                "start_frame": scene["start_frame"],
+                "duration_frames": scene["duration_frames"],
+            }
+            for scene in hafidatus_out["scenes"]
+        ],
+    }
     bima_out = run_employee(
         "Bima (QC & Render)", 
         "08_bima_qc.md", 
-        f"Audit dan perbaiki kode MainVideo.tsx berikut ini:\n\n{reza_code}\n\nData Script Referensi (workspace/04_script.json):\n{json.dumps({'total_frames': hafidatus_out.get('total_frames'), 'scenes': [{'scene_id': s['scene_id'], 'scene_role': s.get('scene_role'), 'start_frame': s['start_frame'], 'duration_frames': s['duration_frames'], 'audio_file': s['audio_file']} for s in hafidatus_out['scenes']]}, ensure_ascii=False)}\n\nDaftar file SFX tersedia: {json.dumps(available_sfx, ensure_ascii=False)}\nDaftar file Maskot tersedia: {json.dumps(available_mascot, ensure_ascii=False)}",
+        f"Audit dan perbaiki kode MainVideo.tsx berikut ini:\n\n{reza_code}\n\nRingkasan durasi scene (workspace/04_script.json):\n{json.dumps(bima_script_reference, ensure_ascii=False)}\n\nDaftar file SFX tersedia: {json.dumps(available_sfx, ensure_ascii=False)}\nDaftar file Maskot tersedia: {json.dumps(available_mascot, ensure_ascii=False)}",
         expect_json=True
     )
     save_workspace("08_qc_report.json", bima_out)
@@ -859,10 +1013,14 @@ def start_production(topic):
         hafidatus_out.get("total_frames", 90 * FPS), hafidatus_out.get("scenes")
     )
 
+    tara_visual_context = _compact_tara_input(
+        sofi_out,
+        hafidatus_out["scenes"],
+    )
     tara_out = run_employee(
         "Tara (Visual QA)",
         "09_tara_visual_qa.md",
-        f"Periksa {len(sample_frames)} frame hasil render berikut (frame {sample_frames}), termasuk satu frame dari tiap scene, terhadap storyboard 2.5D dan script. Verifikasi keselarasan visual, komposisi safe zone, serta keterbacaan subtitle.\n\nStoryboard:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\nScript:\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}",
+        f"Periksa {len(sample_frames)} frame hasil render berikut (frame {sample_frames}), termasuk satu frame dari tiap scene, terhadap ringkasan storyboard dan script. Verifikasi keselarasan visual, komposisi safe zone, serta keterbacaan subtitle. Abaikan aset SVG karena frame hasil render sudah terlampir.\n\nKonteks visual ringkas:\n{json.dumps(tara_visual_context, ensure_ascii=False)}",
         expect_json=True,
         image_paths=still_paths,
     )
@@ -872,10 +1030,16 @@ def start_production(topic):
     # STEP 10 ➜ Kevin (Social Media & Packaging Strategist)
     #   Input: 01_brief.json, 03_concept.json, 04_script.json
     # ══════════════════════════════════════════════════════
+    kevin_context = _compact_kevin_context(
+        topic,
+        zulfi_out,
+        zibyan_out,
+        hafidatus_out,
+    )
     kevin_out = run_employee(
         "Kevin (Social Media Pack)",
         "10_kevin_social.md",
-        f"Brief CIO:\n{json.dumps(zulfi_out, ensure_ascii=False)}\n\nKonsep Zibyan:\n{json.dumps(zibyan_out, ensure_ascii=False)}\n\nScript Hafidatus:\n{json.dumps(hafidatus_out['full_tts_script'], ensure_ascii=False)}"
+        f"Konteks publikasi ringkas:\n{json.dumps(kevin_context, ensure_ascii=False)}"
     )
     save_workspace("10_publish_pack.json", kevin_out)
     
