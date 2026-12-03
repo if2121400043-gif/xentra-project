@@ -388,6 +388,9 @@ def _synthesize_tts_file(
         if not display:
             raise ValueError(f"Scene {scene.get('scene_id')} has no voiceover_text.")
         scene_display_words = word_pattern.findall(display)
+        phonetic_text = scene.get("tts_phonetic_text", "")
+        if len(phonetic_text.split()) != len(display.split()):
+            scene["tts_phonetic_text"] = display
         phonetic = _build_phonetic_text(scene)
         scene_spoken_words = word_pattern.findall(phonetic)
         if len(scene_display_words) != len(scene_spoken_words):

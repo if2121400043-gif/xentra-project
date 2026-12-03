@@ -10,6 +10,7 @@ from unittest.mock import patch
 from run_office import (
     _escape_text_with_breath_breaks,
     _scene_timing_from_boundaries,
+    _synthesize_tts_file,
     generate_scene_voiceovers,
     log_token_source,
     run_employee,
@@ -109,6 +110,34 @@ class SceneTimingTests(unittest.TestCase):
             generate_scene_voiceovers(script_data)
 
         self.assertEqual(script_data["full_tts_script"], "Halo dunia! Ini fakta.")
+
+    def test_synthesis_replaces_phonetics_with_mismatched_token_count(self):
+        scene = {
+            "scene_id": 8,
+            "voiceover_text": "Zulfi memakai AI sekarang.",
+            "tts_phonetic_text": "Zulfi memakai Ei Ai sekarang.",
+        }
+        script_data = {
+            "full_tts_script": scene["voiceover_text"],
+            "scenes": [scene],
+        }
+        with (
+            patch.dict(os.environ, {"AZURE_SPEECH_KEY": "test-key"}),
+            patch(
+                "run_office.speechsdk.SpeechConfig",
+                side_effect=RuntimeError("stop before speech synthesis"),
+            ),
+            self.assertRaisesRegex(RuntimeError, "stop before speech synthesis"),
+        ):
+            _synthesize_tts_file(
+                script_data,
+                os.path.join(os.path.dirname(__file__), "unused.mp3"),
+            )
+
+        self.assertEqual(
+            scene["tts_phonetic_text"],
+            scene["voiceover_text"],
+        )
 
     def test_run_employee_uses_azure_deployment_url_headers_and_json_mode(self):
         response_body = _completion_body('{"valid": true}')
