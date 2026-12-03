@@ -17,6 +17,7 @@ from run_office import (
     _escape_text_with_breath_breaks,
     _generate_voiceover_with_revisions,
     _rate_limit_wait_seconds,
+    _sanitize_remotion_tsx,
     _sanitize_remotion_spring_fps,
     _scene_timing_from_boundaries,
     _synthesize_tts_file,
@@ -729,11 +730,39 @@ const ignored = 'spring({fps,})';
         self.assertIn("// spring({ fps, })", sanitized)
         self.assertNotIn("fps: maybeUndefined", sanitized)
 
+    def test_remotion_sanitizer_replaces_jsx_element_and_removes_missing_imports(self):
+        source = """import React from 'react';
+import { BackgroundLayer } from './components/BackgroundLayer';
+import {
+  useCameraMotion
+} from './hooks/useCameraMotion';
+import { ZulfiWatermark } from './components/ZulfiMascot';
+const render = (): JSX.Element => null;
+"""
+
+        sanitized = _sanitize_remotion_tsx(source)
+
+        self.assertIn("import React from 'react';", sanitized)
+        self.assertIn(
+            "import { ZulfiWatermark } from './components/ZulfiMascot';",
+            sanitized,
+        )
+        self.assertNotIn("BackgroundLayer", sanitized)
+        self.assertNotIn("useCameraMotion", sanitized)
+        self.assertIn(": React.ReactElement", sanitized)
+        self.assertNotIn(": JSX.Element", sanitized)
+
     def test_remotion_typecheck_runs_before_render_command(self):
-        with patch(
-            "run_office.subprocess.run",
-            return_value=SimpleNamespace(returncode=0, stdout="", stderr=""),
-        ) as run:
+        with (
+            patch(
+                "builtins.open",
+                mock_open(read_data="const MainVideo = () => null;"),
+            ),
+            patch(
+                "run_office.subprocess.run",
+                return_value=SimpleNamespace(returncode=0, stdout="", stderr=""),
+            ) as run,
+        ):
             _typecheck_remotion_project()
 
         run.assert_called_once_with(
@@ -743,6 +772,32 @@ const ignored = 'spring({fps,})';
             capture_output=True,
             text=True,
         )
+
+    def test_remotion_typecheck_sanitizes_source_before_running_tsc(self):
+        source_file = mock_open(
+            read_data=(
+                "import { BackgroundLayer } from './components/BackgroundLayer';\n"
+                "const render = (): JSX.Element => null;\n"
+            )
+        )
+
+        def verify_sanitized_source(*args, **kwargs):
+            written_source = source_file().write.call_args.args[0]
+            self.assertNotIn("BackgroundLayer", written_source)
+            self.assertIn(": React.ReactElement", written_source)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with (
+            patch("builtins.open", source_file),
+            patch("run_office.os.path.isfile", return_value=False),
+            patch(
+                "run_office.subprocess.run",
+                side_effect=verify_sanitized_source,
+            ) as run,
+        ):
+            _typecheck_remotion_project()
+
+        run.assert_called_once()
 
     def test_remotion_typecheck_repairs_with_bima_and_rechecks(self):
         source_file = mock_open(read_data="const OldMainVideo = () => null;")
@@ -772,6 +827,10 @@ const ignored = 'spring({fps,})';
         prompt = bima.call_args.args[2]
         self.assertIn("error TS2322", prompt)
         self.assertIn("const OldMainVideo", prompt)
+        self.assertIn("jangan mengimpor file lokal", prompt)
+        self.assertIn("Composition.tsx", prompt)
+        self.assertIn("components/ZulfiMascot.tsx", prompt)
+        self.assertIn("'kaget' | 'mikir' | 'senyum'", prompt)
         self.assertTrue(bima.call_args.kwargs["expect_json"])
         self.assertIn("fps: 60", source_file().write.call_args.args[0])
 

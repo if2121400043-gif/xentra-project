@@ -933,10 +933,108 @@ def _sanitize_remotion_spring_fps(tsx_code):
     return tsx_code
 
 
+def _remotion_source_inventory():
+    source_root = os.path.join(REMOTION_DIR, "src")
+    return sorted(
+        os.path.relpath(os.path.join(root, filename), source_root).replace(
+            os.sep, "/"
+        )
+        for root, _, filenames in os.walk(source_root)
+        for filename in filenames
+    )
+
+
+def _local_typescript_import_exists(specifier):
+    source_root = os.path.abspath(os.path.join(REMOTION_DIR, "src"))
+    candidate = os.path.abspath(os.path.join(source_root, specifier))
+    if os.path.commonpath((source_root, candidate)) != source_root:
+        return False
+    candidates = [candidate]
+    if not os.path.splitext(candidate)[1]:
+        candidates.extend(
+            candidate + extension
+            for extension in (".tsx", ".ts", ".jsx", ".js", ".json")
+        )
+        candidates.extend(
+            os.path.join(candidate, "index" + extension)
+            for extension in (".tsx", ".ts", ".jsx", ".js", ".json")
+        )
+    return any(os.path.isfile(path) for path in candidates)
+
+
+def _import_specifier(import_block):
+    from_match = re.search(
+        r"""\bfrom\s*(['"])([^'"]+)\1""",
+        import_block,
+        re.DOTALL,
+    )
+    if from_match:
+        return from_match.group(2)
+    side_effect_match = re.match(
+        r"""\s*import\s*(['"])([^'"]+)\1""",
+        import_block,
+        re.DOTALL,
+    )
+    return side_effect_match.group(2) if side_effect_match else None
+
+
+def _remove_missing_visual_imports(tsx_code):
+    lines = tsx_code.splitlines(keepends=True)
+    sanitized_lines = []
+    line_index = 0
+    while line_index < len(lines):
+        if not re.match(r"^[ \t]*import\b", lines[line_index]):
+            sanitized_lines.append(lines[line_index])
+            line_index += 1
+            continue
+
+        import_start = line_index
+        import_lines = [lines[line_index]]
+        line_index += 1
+        specifier = _import_specifier("".join(import_lines))
+        while (
+            specifier is None
+            and line_index < len(lines)
+            and not re.match(r"^[ \t]*import\b", lines[line_index])
+        ):
+            import_lines.append(lines[line_index])
+            line_index += 1
+            specifier = _import_specifier("".join(import_lines))
+
+        is_visual_directory = specifier and (
+            specifier in ("./components", "./hooks")
+            or specifier.startswith(("./components/", "./hooks/"))
+        )
+        if not is_visual_directory or _local_typescript_import_exists(specifier):
+            sanitized_lines.extend(lines[import_start:line_index])
+    return "".join(sanitized_lines)
+
+
+def _sanitize_remotion_tsx(tsx_code):
+    tsx_code = re.sub(
+        r":\s*JSX\.Element\b",
+        ": React.ReactElement",
+        tsx_code,
+    )
+    tsx_code = _remove_missing_visual_imports(tsx_code)
+    return _sanitize_remotion_spring_fps(tsx_code)
+
+
+def _sanitize_remotion_tsx_file(tsx_path):
+    with open(tsx_path, "r", encoding="utf-8") as source_file:
+        source = source_file.read()
+    sanitized = _sanitize_remotion_tsx(source)
+    if sanitized != source:
+        with open(tsx_path, "w", encoding="utf-8") as target_file:
+            target_file.write(sanitized)
+    return sanitized
+
+
 def _typecheck_remotion_project():
     print("\n[🔎] Memeriksa TypeScript Remotion sebelum render...")
     target_tsx = os.path.join(REMOTION_DIR, "src", "MainVideo.tsx")
     for repair_attempt in range(MAX_TSC_REPAIR_ATTEMPTS + 1):
+        _sanitize_remotion_tsx_file(target_tsx)
         result = subprocess.run(
             "npx tsc --noEmit",
             cwd=REMOTION_DIR,
@@ -971,11 +1069,22 @@ def _typecheck_remotion_project():
 
         with open(target_tsx, "r", encoding="utf-8") as source_file:
             current_tsx = source_file.read()
+        source_files = "\n".join(
+            f"- {path}" for path in _remotion_source_inventory()
+        )
         repair_result = run_employee(
             "Bima (QC & Render)",
             "08_bima_qc.md",
             "Perbaiki MainVideo.tsx agar lolos `npx tsc --noEmit`. "
-            "Ikuti kontrak props komponen helper yang tercantum di SOP. "
+            "Ikuti kontrak props yang tercantum di SOP. Semua komponen "
+            "visual wajib didefinisikan mandiri di MainVideo.tsx; jangan "
+            "mengimpor file lokal dari `./components/` atau `./hooks/`, dan "
+            "jangan mengarang modul lokal. Hindari `: JSX.Element`; gunakan "
+            "`React.ReactElement` atau inferensi. Normalisasikan "
+            "`mascot_overlay.expression_context` ke union "
+            "`'kaget' | 'mikir' | 'senyum'`.\n"
+            "Daftar file asli di remotion_project/src/:\n"
+            f"{source_files}\n"
             "Kembalikan JSON QC dengan `clean_tsx_code` berisi file TSX "
             "lengkap yang telah diperbaiki.\n\n"
             f"Output error TypeScript:\n{diagnostics}\n\n"
@@ -988,7 +1097,7 @@ def _typecheck_remotion_project():
                 "Bima's TypeScript repair did not include non-empty "
                 "`clean_tsx_code`."
             )
-        repaired_tsx = _sanitize_remotion_spring_fps(repaired_tsx)
+        repaired_tsx = _sanitize_remotion_tsx(repaired_tsx)
         with open(target_tsx, "w", encoding="utf-8") as target_file:
             target_file.write(repaired_tsx)
 
@@ -1328,7 +1437,7 @@ def start_production(topic):
     # RENDER — Pasang kode final & jalankan Remotion CLI (--concurrency=1)
     # ══════════════════════════════════════════════════════
     target_tsx = os.path.join(REMOTION_DIR, "src", "MainVideo.tsx")
-    bima_out["clean_tsx_code"] = _sanitize_remotion_spring_fps(
+    bima_out["clean_tsx_code"] = _sanitize_remotion_tsx(
         bima_out["clean_tsx_code"]
     )
     with open(target_tsx, "w", encoding="utf-8") as f:
