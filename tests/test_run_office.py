@@ -1,6 +1,7 @@
 import json
 import io
 import os
+import tempfile
 import urllib.error
 import unittest
 from contextlib import redirect_stdout
@@ -19,6 +20,7 @@ from run_office import (
     _rate_limit_wait_seconds,
     _sanitize_remotion_tsx,
     _sanitize_remotion_spring_fps,
+    _sanitize_workspace_public_asset_references,
     _scene_timing_from_boundaries,
     _synthesize_tts_file,
     _typecheck_remotion_project,
@@ -127,19 +129,42 @@ class SceneTimingTests(unittest.TestCase):
         script_data = {
             "scenes": [{"scene_id": 1, "voiceover_text": "Halo dunia"}],
         }
-        with (
-            patch("run_office.os.makedirs"),
-            patch("run_office.os.path.exists", return_value=False),
-            patch(
-                "run_office._synthesize_tts_file",
-                return_value=(82.42, [0, 10_000_000]),
-            ),
-            patch("run_office.os.replace"),
-        ):
-            result = generate_scene_voiceovers(script_data, fps=60)
+
+        def fake_synthesize(script, pending_path):
+            with open(pending_path, "wb") as audio_file:
+                audio_file.write(b"mock voiceover")
+            return 82.42, [0, 10_000_000]
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with (
+                patch("run_office.REMOTION_DIR", temp_dir),
+                patch(
+                    "run_office._synthesize_tts_file",
+                    side_effect=fake_synthesize,
+                ),
+            ):
+                result = generate_scene_voiceovers(script_data, fps=60)
+
+            root_voiceover = os.path.join(
+                temp_dir,
+                "public",
+                "voiceover.mp3",
+            )
+            audio_alias = os.path.join(
+                temp_dir,
+                "public",
+                "audio",
+                "voiceover.mp3",
+            )
+            with open(root_voiceover, "rb") as audio_file:
+                root_bytes = audio_file.read()
+            with open(audio_alias, "rb") as audio_file:
+                alias_bytes = audio_file.read()
 
         self.assertEqual(result["audio_duration_seconds"], 82.42)
         self.assertEqual(result["total_frames"], 4946)
+        self.assertEqual(root_bytes, b"mock voiceover")
+        self.assertEqual(alias_bytes, root_bytes)
 
     def test_duration_82_42_seconds_does_not_trigger_a_revision(self):
         script_data = {
@@ -781,6 +806,81 @@ const unrelated = { extrapolate: 'clamp' };
         )
         self.assertIn("const unrelated = { extrapolate: 'clamp' };", sanitized)
 
+    def test_remotion_sanitizer_normalizes_and_validates_static_assets(self):
+        source = """const voiceoverA = staticFile('audio/voiceover.mp3');
+const voiceoverB = staticFile("/audio/voiceover.mp3");
+const mascot = staticFile('mascot/missing.png');
+const sfx = staticFile('sfx/missing.wav');
+"""
+
+        with redirect_stdout(StringIO()):
+            sanitized = _sanitize_remotion_tsx(source)
+
+        self.assertEqual(sanitized.count("staticFile('voiceover.mp3')"), 2)
+        self.assertIn("staticFile('mascot/zulfi_mikir.png')", sanitized)
+        self.assertIn("staticFile('sfx/pop.wav')", sanitized)
+        for asset_path in (
+            "voiceover.mp3",
+            "mascot/zulfi_mikir.png",
+            "sfx/pop.wav",
+        ):
+            self.assertTrue(
+                os.path.isfile(
+                    os.path.join(REMOTION_DIR, "public", asset_path)
+                )
+            )
+
+    def test_workspace_asset_references_are_replaced_with_existing_files(self):
+        with tempfile.TemporaryDirectory() as work_dir:
+            storyboard = {
+                "scenes_blueprint": [
+                    {"mascot_overlay": {"asset_file": "mascot/missing.png"}},
+                ],
+            }
+            sound_design = {
+                "scene_sfx_events": [
+                    {
+                        "events": [
+                            {"sfx_file": "sfx/missing.wav"},
+                            {},
+                        ],
+                    },
+                ],
+            }
+            for filename, data in (
+                ("05_storyboard.json", storyboard),
+                ("06_sound_design.json", sound_design),
+            ):
+                with open(os.path.join(work_dir, filename), "w") as data_file:
+                    json.dump(data, data_file)
+
+            with patch("run_office.WORK_DIR", work_dir):
+                with redirect_stdout(StringIO()):
+                    _sanitize_workspace_public_asset_references()
+
+            with open(os.path.join(work_dir, "05_storyboard.json")) as data_file:
+                sanitized_storyboard = json.load(data_file)
+            with open(os.path.join(work_dir, "06_sound_design.json")) as data_file:
+                sanitized_sound_design = json.load(data_file)
+
+        asset_paths = [
+            sanitized_storyboard["scenes_blueprint"][0]["mascot_overlay"][
+                "asset_file"
+            ],
+            *(
+                event["sfx_file"]
+                for event in sanitized_sound_design["scene_sfx_events"][0][
+                    "events"
+                ]
+            ),
+        ]
+        for asset_path in asset_paths:
+            self.assertTrue(
+                os.path.isfile(
+                    os.path.join(REMOTION_DIR, "public", asset_path)
+                )
+            )
+
     def test_remotion_typecheck_runs_before_render_command(self):
         with (
             patch(
@@ -791,6 +891,7 @@ const unrelated = { extrapolate: 'clamp' };
                 "run_office.subprocess.run",
                 return_value=SimpleNamespace(returncode=0, stdout="", stderr=""),
             ) as run,
+            patch("run_office._sanitize_workspace_public_asset_references"),
         ):
             _typecheck_remotion_project()
 
@@ -819,6 +920,7 @@ const unrelated = { extrapolate: 'clamp' };
         with (
             patch("builtins.open", source_file),
             patch("run_office.os.path.isfile", return_value=False),
+            patch("run_office._sanitize_workspace_public_asset_references"),
             patch(
                 "run_office.subprocess.run",
                 side_effect=verify_sanitized_source,
@@ -842,6 +944,7 @@ const unrelated = { extrapolate: 'clamp' };
 
         with (
             patch("builtins.open", source_file),
+            patch("run_office._sanitize_workspace_public_asset_references"),
             patch("run_office.subprocess.run", side_effect=compiler_results) as run,
             patch(
                 "run_office.run_employee",
@@ -862,6 +965,7 @@ const unrelated = { extrapolate: 'clamp' };
         self.assertIn("'kaget' | 'mikir' | 'senyum'", prompt)
         self.assertIn("extrapolateLeft: 'clamp'", prompt)
         self.assertIn("Record<string, any>", prompt)
+        self.assertIn("staticFile('voiceover.mp3')", prompt)
         self.assertTrue(bima.call_args.kwargs["expect_json"])
         self.assertIn("fps: 60", source_file().write.call_args.args[0])
 
@@ -874,6 +978,7 @@ const unrelated = { extrapolate: 'clamp' };
         )
         with (
             patch("builtins.open", source_file),
+            patch("run_office._sanitize_workspace_public_asset_references"),
             patch(
                 "run_office.subprocess.run",
                 side_effect=[failure, failure, failure],

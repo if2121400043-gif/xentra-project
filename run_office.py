@@ -7,6 +7,7 @@ import gc
 import glob
 import argparse
 import base64
+import shutil
 import subprocess
 import tempfile
 import sys
@@ -704,8 +705,15 @@ def generate_scene_voiceovers(
     _sync_full_tts_script(script_data)
     print("\n[🎙️] Mengirim full_tts_script ke Azure AI Speech...")
     voiceover_path = os.path.join(REMOTION_DIR, "public", "voiceover.mp3")
+    audio_voiceover_path = os.path.join(
+        REMOTION_DIR,
+        "public",
+        "audio",
+        "voiceover.mp3",
+    )
     pending_path = f"{voiceover_path}.pending.mp3"
     os.makedirs(os.path.dirname(voiceover_path), exist_ok=True)
+    os.makedirs(os.path.dirname(audio_voiceover_path), exist_ok=True)
     try:
         audio_seconds, boundary_ticks = _synthesize_tts_file(
             script_data, pending_path
@@ -718,6 +726,7 @@ def generate_scene_voiceovers(
                 max_duration_seconds,
             )
         os.replace(pending_path, voiceover_path)
+        shutil.copy2(voiceover_path, audio_voiceover_path)
     finally:
         if os.path.exists(pending_path):
             os.remove(pending_path)
@@ -749,6 +758,7 @@ def generate_scene_voiceovers(
     script_data["voiceover_file"] = "voiceover.mp3"
     print(
         f"[✅] Voiceover Azure tersimpan di {voiceover_path}. "
+        f"Salinan kompatibilitas: {audio_voiceover_path}. "
         f"Durasi: {audio_seconds:.2f}s ({total_frames} frame)."
     )
     return script_data
@@ -1061,6 +1071,210 @@ def _sanitize_remotion_config_object_types(tsx_code):
     return tsx_code
 
 
+def _normalize_public_asset_path(asset_path):
+    normalized = str(asset_path or "").replace("\\", "/").lstrip("/")
+    if normalized == "audio/voiceover.mp3":
+        return "voiceover.mp3"
+    return normalized
+
+
+def _public_asset_exists(public_dir, asset_path):
+    normalized = _normalize_public_asset_path(asset_path)
+    if not normalized:
+        return False
+    public_root = os.path.abspath(public_dir)
+    actual_paths = {
+        os.path.relpath(os.path.join(root, filename), public_root).replace(
+            os.sep, "/"
+        )
+        for root, _, filenames in os.walk(public_root)
+        for filename in filenames
+    }
+    if normalized not in actual_paths:
+        return False
+    asset_path = os.path.abspath(
+        os.path.join(public_root, *normalized.split("/"))
+    )
+    try:
+        if os.path.commonpath((public_root, asset_path)) != public_root:
+            return False
+    except ValueError:
+        return False
+    return os.path.isfile(asset_path)
+
+
+def _public_asset_fallback(public_dir, requested_path, asset_kind=None):
+    normalized = _normalize_public_asset_path(requested_path)
+    extension = os.path.splitext(normalized)[1].lower()
+    if normalized == "voiceover.mp3":
+        if _public_asset_exists(public_dir, "voiceover.mp3"):
+            return "voiceover.mp3"
+        audio_alias = os.path.join(public_dir, "audio", "voiceover.mp3")
+        if os.path.isfile(audio_alias):
+            return "audio/voiceover.mp3"
+        raise RuntimeError(
+            "The required voiceover asset is missing from public/ and "
+            "public/audio/."
+        )
+    if asset_kind == "sfx" or normalized.startswith("sfx/"):
+        preferred = ["sfx/pop.wav", "sfx/whoosh.wav"]
+        allowed_extensions = {".wav", ".mp3", ".ogg"}
+        fallback_directory = os.path.join(public_dir, "sfx")
+    elif (
+        asset_kind == "mascot"
+        or normalized.startswith("mascot/")
+        or extension in {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+    ):
+        preferred = [
+            "mascot/zulfi_mikir.png",
+            "mascot/zulfi_avatar.png",
+            "mascot/zulfi_mascot.png",
+        ]
+        allowed_extensions = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+        fallback_directory = os.path.join(public_dir, "mascot")
+    elif extension in {".mp3", ".wav", ".ogg", ".m4a"}:
+        preferred = ["voiceover.mp3", "audio/voiceover.mp3"]
+        allowed_extensions = {".mp3", ".wav", ".ogg", ".m4a"}
+        fallback_directory = os.path.join(public_dir, "audio")
+    else:
+        raise RuntimeError(
+            f"No safe asset fallback category for missing public asset "
+            f"{requested_path!r}."
+        )
+
+    candidates = preferred + [
+        os.path.relpath(os.path.join(root, filename), public_dir).replace(
+            os.sep, "/"
+        )
+        for root, _, filenames in os.walk(fallback_directory)
+        for filename in filenames
+        if os.path.splitext(filename)[1].lower() in allowed_extensions
+    ]
+    for candidate in dict.fromkeys(candidates):
+        if _public_asset_exists(public_dir, candidate):
+            return candidate
+    raise RuntimeError(
+        f"No existing public asset can replace {requested_path!r}; "
+        f"checked {fallback_directory}."
+    )
+
+
+def _resolve_public_asset_path(public_dir, requested_path, asset_kind=None):
+    normalized = _normalize_public_asset_path(requested_path)
+    extension = os.path.splitext(normalized)[1].lower()
+    correct_kind = (
+        asset_kind is None
+        or (
+            asset_kind == "sfx"
+            and normalized.startswith("sfx/")
+            and extension in {".wav", ".mp3", ".ogg"}
+        )
+        or (
+            asset_kind == "mascot"
+            and normalized.startswith("mascot/")
+            and extension in {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+        )
+    )
+    if correct_kind and _public_asset_exists(public_dir, normalized):
+        return normalized
+    return _public_asset_fallback(
+        public_dir,
+        requested_path,
+        asset_kind=asset_kind,
+    )
+
+
+def _sanitize_workspace_public_asset_references():
+    public_dir = os.path.join(REMOTION_DIR, "public")
+    workspace_files = (
+        ("05_storyboard.json", {"asset_file": "mascot"}),
+        ("06_sound_design.json", {"sfx_file": "sfx"}),
+    )
+
+    def sanitize_data(data, asset_kinds, filename):
+        changed = False
+
+        def visit(value):
+            nonlocal changed
+            if isinstance(value, dict):
+                if isinstance(value.get("events"), list):
+                    for event in value["events"]:
+                        if isinstance(event, dict) and not event.get("sfx_file"):
+                            fallback = _public_asset_fallback(
+                                public_dir,
+                                "sfx/pop.wav",
+                                asset_kind="sfx",
+                            )
+                            event["sfx_file"] = fallback
+                            changed = True
+                            print(
+                                f"[⚠️] {filename} event tanpa sfx_file; "
+                                f"menggunakan {fallback}."
+                            )
+
+                for key, child in value.items():
+                    if key not in asset_kinds:
+                        visit(child)
+                        continue
+                    resolved = _resolve_public_asset_path(
+                        public_dir,
+                        child,
+                        asset_kind=asset_kinds[key],
+                    )
+                    if child != resolved:
+                        value[key] = resolved
+                        changed = True
+                        print(
+                            f"[⚠️] {filename} memiliki referensi aset "
+                            f"{child!r} yang tidak tersedia; menggunakan "
+                            f"{resolved}."
+                        )
+            elif isinstance(value, list):
+                for child in value:
+                    visit(child)
+
+        visit(data)
+        return changed
+
+    for filename, asset_kinds in workspace_files:
+        workspace_path = os.path.join(WORK_DIR, filename)
+        if not os.path.isfile(workspace_path):
+            continue
+        with open(workspace_path, "r", encoding="utf-8") as workspace_file:
+            data = json.load(workspace_file)
+        if sanitize_data(data, asset_kinds, filename):
+            save_workspace(filename, data)
+
+
+def _sanitize_remotion_static_file_paths(tsx_code):
+    public_dir = os.path.join(REMOTION_DIR, "public")
+    static_file_pattern = re.compile(
+        r"""(?P<prefix>\bstaticFile\s*\(\s*)(?P<quote>['"])"""
+        r"""(?P<asset>[^'"]+)(?P=quote)(?P<suffix>\s*\))"""
+    )
+
+    def replace_asset(match):
+        original_path = match.group("asset")
+        resolved_path = _resolve_public_asset_path(
+            public_dir,
+            original_path,
+        )
+        if resolved_path != original_path:
+            print(
+                f"[⚠️] MainVideo.tsx merujuk aset {original_path!r}; "
+                f"menggunakan {resolved_path}."
+            )
+        quote = (
+            "'" if resolved_path != original_path else match.group("quote")
+        )
+        return (
+            f"{match.group('prefix')}{quote}{resolved_path}{quote}"
+            f"{match.group('suffix')}"
+        )
+
+    return static_file_pattern.sub(replace_asset, tsx_code)
+
+
 def _remotion_source_inventory():
     source_root = os.path.join(REMOTION_DIR, "src")
     return sorted(
@@ -1145,6 +1359,7 @@ def _sanitize_remotion_tsx(tsx_code):
         tsx_code,
     )
     tsx_code = _remove_missing_visual_imports(tsx_code)
+    tsx_code = _sanitize_remotion_static_file_paths(tsx_code)
     tsx_code = _sanitize_remotion_interpolate_options(tsx_code)
     tsx_code = _sanitize_empty_typescript_arrays(tsx_code)
     tsx_code = _sanitize_remotion_config_object_types(tsx_code)
@@ -1164,6 +1379,7 @@ def _sanitize_remotion_tsx_file(tsx_path):
 def _typecheck_remotion_project():
     print("\n[🔎] Memeriksa TypeScript Remotion sebelum render...")
     target_tsx = os.path.join(REMOTION_DIR, "src", "MainVideo.tsx")
+    _sanitize_workspace_public_asset_references()
     for repair_attempt in range(MAX_TSC_REPAIR_ATTEMPTS + 1):
         _sanitize_remotion_tsx_file(target_tsx)
         result = subprocess.run(
@@ -1218,7 +1434,9 @@ def _typecheck_remotion_project():
             "bukan `extrapolate`. Tipekan array kosong sebagai `any[]` dan "
             "data JSON/konfigurasi dari karyawan lain sebagai "
             "`Record<string, any>` atau `any[]`; hindari tipe konfigurasi "
-            "literal yang terlalu sempit.\n"
+            "literal yang terlalu sempit. Narasi utama harus memakai "
+            "`staticFile('voiceover.mp3')`; pastikan setiap aset literal, "
+            "`asset_file`, dan `sfx_file` benar-benar ada di `public/`.\n"
             "Daftar file asli di remotion_project/src/:\n"
             f"{source_files}\n"
             "Kembalikan JSON QC dengan `clean_tsx_code` berisi file TSX "
