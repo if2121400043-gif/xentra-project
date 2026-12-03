@@ -827,7 +827,7 @@ def _is_fps_property(source):
     return after_key == len(source) or source[after_key] == ":"
 
 
-def _find_spring_call_positions(source):
+def _find_typescript_call_positions(source, function_name):
     positions = []
     quote = None
     escaped = False
@@ -852,12 +852,12 @@ def _find_spring_call_positions(source):
             if comment_end == -1:
                 raise ValueError("Unterminated comment in generated TypeScript.")
             position = comment_end + 1
-        elif source.startswith("spring", position):
+        elif source.startswith(function_name, position):
             previous_is_identifier = (
                 position > 0
                 and (source[position - 1].isalnum() or source[position - 1] in "_$")
             )
-            after_name = position + len("spring")
+            after_name = position + len(function_name)
             next_is_identifier = (
                 after_name < len(source)
                 and (source[after_name].isalnum() or source[after_name] in "_$")
@@ -873,6 +873,10 @@ def _find_spring_call_positions(source):
             position = after_name
         position += 1
     return positions
+
+
+def _find_spring_call_positions(source):
+    return _find_typescript_call_positions(source, "spring")
 
 
 def _sanitize_remotion_spring_fps(tsx_code):
@@ -930,6 +934,130 @@ def _sanitize_remotion_spring_fps(tsx_code):
                 + sanitized_object
                 + tsx_code[call_end:]
             )
+    return tsx_code
+
+
+def _is_clamped_extrapolate_property(property_text):
+    return re.match(
+        r"""^(?:['"]?(?:extrapolate|extrapolateLeft|extrapolateRight)['"]?)"""
+        r"""\s*:\s*(['"])clamp\1\s*$""",
+        property_text.strip(),
+        re.DOTALL,
+    ) is not None
+
+
+def _extrapolate_property_name(property_text):
+    match = re.match(
+        r"""^(?:(['"])(extrapolateLeft|extrapolateRight)\1|"""
+        r"""(extrapolateLeft|extrapolateRight))\s*:""",
+        property_text.strip(),
+        re.DOTALL,
+    )
+    return (match.group(2) or match.group(3)) if match else None
+
+
+def _sanitize_remotion_interpolate_options(tsx_code):
+    for call_position in reversed(
+        _find_typescript_call_positions(tsx_code, "interpolate")
+    ):
+        _, arguments = _split_typescript_delimited_content(
+            tsx_code,
+            call_position,
+        )
+        if len(arguments) < 4:
+            continue
+
+        options_start, options_end = arguments[-1]
+        options_start = _skip_typescript_trivia(tsx_code, options_start)
+        if options_start >= options_end or tsx_code[options_start] != "{":
+            continue
+
+        options_end, properties = _split_typescript_delimited_content(
+            tsx_code,
+            options_start,
+        )
+        property_texts = [
+            tsx_code[start:end].strip()
+            for start, end in properties
+            if tsx_code[start:end].strip()
+        ]
+        if not any(
+            _is_clamped_extrapolate_property(property_text)
+            for property_text in property_texts
+        ):
+            continue
+
+        sanitized_properties = []
+        present_properties = set()
+        for property_text in property_texts:
+            if _is_clamped_extrapolate_property(property_text):
+                continue
+            property_name = _extrapolate_property_name(property_text)
+            if property_name:
+                sanitized_properties.append(f"{property_name}: 'clamp'")
+                present_properties.add(property_name)
+            else:
+                sanitized_properties.append(property_text)
+
+        for property_name in ("extrapolateLeft", "extrapolateRight"):
+            if property_name not in present_properties:
+                sanitized_properties.append(f"{property_name}: 'clamp'")
+
+        sanitized_options = "{ " + ", ".join(sanitized_properties) + " }"
+        tsx_code = (
+            tsx_code[:options_start]
+            + sanitized_options
+            + tsx_code[options_end + 1:]
+        )
+    return tsx_code
+
+
+def _sanitize_empty_typescript_arrays(tsx_code):
+    return re.sub(
+        r"(?m)^([ \t]*(?:(?:export|default)\s+)*(?:const|let|var)\s+"
+        r"[A-Za-z_$][\w$]*)(\s*=\s*)\[\s*\]",
+        r"\1: any[]\2[]",
+        tsx_code,
+    )
+
+
+def _sanitize_remotion_config_object_types(tsx_code):
+    declaration_pattern = re.compile(
+        r"(?m)^(?P<prefix>[ \t]*(?:(?:export|default)\s+)*"
+        r"(?:const|let|var)\s+(?P<name>[A-Za-z_$][\w$]*))"
+        r"(?P<annotation>\s*:\s*[^=\n]+)?"
+        r"(?P<assignment>\s*=\s*)\{"
+    )
+    replacements = []
+    config_name_pattern = re.compile(
+        r"config|blueprint|metadata|settings?|options?|themes?|"
+        r"palettes?|presets?|data",
+        re.IGNORECASE,
+    )
+    for match in declaration_pattern.finditer(tsx_code):
+        if not config_name_pattern.search(match.group("name")):
+            continue
+        annotation = match.group("annotation") or ""
+        existing_type = annotation.partition(":")[2].strip()
+        if existing_type == "any" or re.fullmatch(
+            r"Record\s*<\s*string\s*,\s*any\s*>",
+            existing_type,
+        ):
+            continue
+        assignment = match.group("assignment")
+        if assignment.startswith("="):
+            assignment = " " + assignment
+        replacements.append(
+            (
+                match.start(),
+                match.end(),
+                f"{match.group('prefix')}: Record<string, any>"
+                f"{assignment}{{",
+            )
+        )
+
+    for start, end, replacement in reversed(replacements):
+        tsx_code = tsx_code[:start] + replacement + tsx_code[end:]
     return tsx_code
 
 
@@ -1017,6 +1145,9 @@ def _sanitize_remotion_tsx(tsx_code):
         tsx_code,
     )
     tsx_code = _remove_missing_visual_imports(tsx_code)
+    tsx_code = _sanitize_remotion_interpolate_options(tsx_code)
+    tsx_code = _sanitize_empty_typescript_arrays(tsx_code)
+    tsx_code = _sanitize_remotion_config_object_types(tsx_code)
     return _sanitize_remotion_spring_fps(tsx_code)
 
 
@@ -1082,7 +1213,12 @@ def _typecheck_remotion_project():
             "jangan mengarang modul lokal. Hindari `: JSX.Element`; gunakan "
             "`React.ReactElement` atau inferensi. Normalisasikan "
             "`mascot_overlay.expression_context` ke union "
-            "`'kaget' | 'mikir' | 'senyum'`.\n"
+            "`'kaget' | 'mikir' | 'senyum'`. Pada `interpolate()`, gunakan "
+            "`extrapolateLeft: 'clamp'` dan `extrapolateRight: 'clamp'`, "
+            "bukan `extrapolate`. Tipekan array kosong sebagai `any[]` dan "
+            "data JSON/konfigurasi dari karyawan lain sebagai "
+            "`Record<string, any>` atau `any[]`; hindari tipe konfigurasi "
+            "literal yang terlalu sempit.\n"
             "Daftar file asli di remotion_project/src/:\n"
             f"{source_files}\n"
             "Kembalikan JSON QC dengan `clean_tsx_code` berisi file TSX "

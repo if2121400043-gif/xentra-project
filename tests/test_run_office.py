@@ -752,6 +752,35 @@ const render = (): JSX.Element => null;
         self.assertIn(": React.ReactElement", sanitized)
         self.assertNotIn(": JSX.Element", sanitized)
 
+    def test_remotion_sanitizer_normalizes_interpolate_and_dynamic_data_types(self):
+        source = """const value = interpolate(frame, [0, 1], [1, 2], {
+  extrapolate: "clamp",
+});
+        const secondValue = interpolate(frame, [0, 1], [1, 2], {
+          extrapolateRight: 'clamp',
+        });
+const scenesBlueprint: NarrowBlueprint = { first: {}, second: {} };
+const emptyScenes = [];
+const style: React.CSSProperties = { pointerEvents: 'none' };
+const unrelated = { extrapolate: 'clamp' };
+"""
+
+        sanitized = _sanitize_remotion_tsx(source)
+
+        self.assertEqual(sanitized.count("extrapolateLeft: 'clamp'"), 2)
+        self.assertEqual(sanitized.count("extrapolateRight: 'clamp'"), 2)
+        self.assertNotIn('extrapolate: "clamp"', sanitized)
+        self.assertIn(
+            "const scenesBlueprint: Record<string, any> =",
+            sanitized,
+        )
+        self.assertIn("const emptyScenes: any[] = [];", sanitized)
+        self.assertIn(
+            "const style: React.CSSProperties =",
+            sanitized,
+        )
+        self.assertIn("const unrelated = { extrapolate: 'clamp' };", sanitized)
+
     def test_remotion_typecheck_runs_before_render_command(self):
         with (
             patch(
@@ -831,6 +860,8 @@ const render = (): JSX.Element => null;
         self.assertIn("Composition.tsx", prompt)
         self.assertIn("components/ZulfiMascot.tsx", prompt)
         self.assertIn("'kaget' | 'mikir' | 'senyum'", prompt)
+        self.assertIn("extrapolateLeft: 'clamp'", prompt)
+        self.assertIn("Record<string, any>", prompt)
         self.assertTrue(bima.call_args.kwargs["expect_json"])
         self.assertIn("fps: 60", source_file().write.call_args.args[0])
 
@@ -875,6 +906,15 @@ const render = (): JSX.Element => null;
 
         self.assertEqual(order, ["typecheck", "render"])
         self.assertIn("--concurrency=1", run.call_args.args[0])
+
+    def test_remotion_tsconfig_allows_dynamic_json_types(self):
+        config_path = os.path.join(REMOTION_DIR, "tsconfig.json")
+        with open(config_path, encoding="utf-8") as config_file:
+            compiler_options = json.load(config_file)["compilerOptions"]
+
+        self.assertIs(compiler_options["noImplicitAny"], False)
+        self.assertIs(compiler_options["noUnusedLocals"], False)
+        self.assertIs(compiler_options["noUnusedParameters"], False)
 
     def test_token_source_log_shows_name_and_length_without_secret(self):
         output = StringIO()
