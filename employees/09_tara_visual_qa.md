@@ -18,7 +18,7 @@ Anda adalah Tara, Visual QA & Post-Render Reviewer di Xentra Project. Anda memer
 
 {
 "visual_qa_passed": true,
-"checked_frames": [25, 160, 650, 1300, 1950, 2500],
+"checked_frames": [50, 320, 1300, 2600, 3900, 5000],
 "observations": [
 "string (catatan hasil inspeksi visual per frame)"
 ],

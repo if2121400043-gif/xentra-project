@@ -12,7 +12,7 @@ export const MyComposition = () => {
       id="MyComp"
       component={MyComponent}
       durationInFrames={60}
-      fps={30}
+      fps={60}
       width={1280}
       height={720}
       calculateMetadata={calculateMetadata}

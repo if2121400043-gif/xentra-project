@@ -12,7 +12,7 @@ export const RemotionRoot: React.FC = () => {
         id="MainVideo"
         component={MainVideo}
         durationInFrames={totalFrames}
-        fps={30}
+        fps={60}
         width={1080}
         height={1920}
       />

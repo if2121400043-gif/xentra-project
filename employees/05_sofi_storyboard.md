@@ -53,7 +53,7 @@ Anda adalah Sofi, Desainer Storyboard **2.5D Full-Scene Storytelling** & Aset Ve
 "scene_id": 1,
 "scene_role": "hook | cio_intro | content | audience_cta",
 "start_frame": 0,
-"duration_frames": 110,
+"duration_frames": 220,
 "audio_file": "voiceover.mp3",
 "context_badge_text": "string (label singkat di pil kuning kiri-atas)",
 "layout_template": "full_stage_wide | puppet_closeup | split_screen_dual | floor_perspective_action | slanted_stamp_spotlight | mascot_stage_intro | stage_cta_finale",

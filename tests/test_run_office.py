@@ -1,8 +1,14 @@
+import os
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from run_office import (
     _escape_text_with_breath_breaks,
+    get_client,
+    _model_for_employee,
     _scene_timing_from_boundaries,
+    run_employee,
 )
 
 
@@ -17,18 +23,18 @@ class SceneTimingTests(unittest.TestCase):
         timings = _scene_timing_from_boundaries(
             scenes,
             boundary_ticks,
-            total_frames=90,
-            fps=30,
+            total_frames=180,
+            fps=60,
         )
 
-        self.assertEqual(timings[0][0:2], (0, 60))
+        self.assertEqual(timings[0][0:2], (0, 120))
         self.assertEqual(timings[0][2], [
-            {"word": "Coba", "start_frame": 0, "end_frame": 30},
-            {"word": "gelitik", "start_frame": 30, "end_frame": 60},
+            {"word": "Coba", "start_frame": 0, "end_frame": 60},
+            {"word": "gelitik", "start_frame": 60, "end_frame": 120},
         ])
-        self.assertEqual(timings[1][0:2], (60, 30))
+        self.assertEqual(timings[1][0:2], (120, 60))
         self.assertEqual(timings[1][2], [
-            {"word": "sekarang", "start_frame": 0, "end_frame": 30},
+            {"word": "sekarang", "start_frame": 0, "end_frame": 60},
         ])
 
     def test_rejects_timestamp_count_that_does_not_match_script(self):
@@ -37,8 +43,49 @@ class SceneTimingTests(unittest.TestCase):
                 [{"voiceover_text": "Satu dua"}],
                 [0],
                 total_frames=30,
-                fps=30,
+                fps=60,
             )
+
+    def test_selects_larger_model_for_code_employees(self):
+        self.assertEqual(_model_for_employee("07_reza_coder.md"), "openai/gpt-4o")
+        self.assertEqual(_model_for_employee("08_bima_qc.md"), "openai/gpt-4o")
+        self.assertEqual(_model_for_employee("04_hafidatus_script.md"), "openai/gpt-4o-mini")
+
+    def test_run_employee_uses_chat_completions_and_json_mode(self):
+        client = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(
+                    create=lambda **kwargs: SimpleNamespace(
+                        choices=[
+                            SimpleNamespace(
+                                message=SimpleNamespace(content='{"valid": true}')
+                            )
+                        ],
+                        request=kwargs,
+                    )
+                )
+            )
+        )
+        with (
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+            patch("run_office.get_client", return_value=client),
+        ):
+            result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+
+        self.assertEqual(result, {"valid": True})
+
+    def test_client_targets_github_models_with_environment_token(self):
+        with (
+            patch.dict(os.environ, {"GITHUB_TOKEN": "unit-test-token"}),
+            patch("run_office._client", None),
+            patch("run_office.OpenAI") as openai_client,
+        ):
+            get_client()
+
+        openai_client.assert_called_once_with(
+            base_url="https://models.github.ai/inference",
+            api_key="unit-test-token",
+        )
 
 
 class SsmlFormattingTests(unittest.TestCase):

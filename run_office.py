@@ -6,33 +6,43 @@ import time
 import gc
 import glob
 import argparse
+import base64
 import subprocess
 import tempfile
+import sys
 from xml.sax.saxutils import escape
 import azure.cognitiveservices.speech as speechsdk
 from mutagen.mp3 import MP3
-from google import genai
-from google.genai import types
-from google.genai.errors import ServerError
+from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 
 # API keys are loaded from process environment or the ignored root .env file.
 
 _client = None
 
 def get_client():
-    """Lazily initialize Gemini API client only when LLM calls are needed."""
+    """Lazily initialize GitHub Models client only when LLM calls are needed."""
     global _client
     if _client is None:
-        if not os.environ.get("GEMINI_API_KEY"):
+        api_key = os.environ.get("GITHUB_TOKEN")
+        if not api_key:
             raise RuntimeError(
-                "GEMINI_API_KEY is not configured. Set it in the process environment or .env."
+                "GITHUB_TOKEN is not configured. Set it in the process environment or .env."
             )
-        _client = genai.Client()
+        _client = OpenAI(
+            base_url="https://models.github.ai/inference",
+            api_key=api_key,
+        )
     return _client
 
-# Menggunakan model terbaru yang cepat dan kuat untuk JSON & Coding
-MODEL_ID = "gemini-3.8-flash"
-FALLBACK_MODEL_ID = "gemini-3.7-flash"
+MODEL_JSON_ID = "openai/gpt-4o-mini"
+MODEL_CODE_ID = "openai/gpt-4o"
+FPS = 60
+
+
+def _model_for_employee(sop_file):
+    if sop_file in {"07_reza_coder.md", "08_bima_qc.md"}:
+        return MODEL_CODE_ID
+    return MODEL_JSON_ID
 
 # Konfigurasi voiceover Azure AI Speech.
 TTS_VOICE = "en-US-BrianMultilingualNeural"
@@ -164,46 +174,52 @@ def clean_json_response(text):
 def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None):
     print(f"\n[⏳] {name} sedang bekerja...")
     sop = read_sop(sop_file)
-    
-    config = types.GenerateContentConfig(
-        system_instruction=sop,
-        temperature=0.4,
-    )
-    if expect_json:
-        config.response_mime_type = "application/json"
 
-    contents = user_prompt
+    contents = [{"type": "text", "text": user_prompt}]
     if image_paths:
-        parts = [user_prompt]
         for img_path in image_paths:
             if os.path.exists(img_path):
                 with open(img_path, "rb") as img_file:
-                    parts.append(
-                        types.Part.from_bytes(
-                            data=img_file.read(), mime_type="image/png"
-                        )
-                    )
-        contents = parts
+                    image_data = base64.b64encode(img_file.read()).decode("ascii")
+                contents.append({
+                    "type": "image_url",
+                    "image_url": {
+                        "url": f"data:image/png;base64,{image_data}",
+                    },
+                })
 
-    response = None
-    models_to_try = [MODEL_ID, MODEL_ID, FALLBACK_MODEL_ID]
     client = get_client()
-    for attempt, model_name in enumerate(models_to_try, start=1):
+    request_options = {
+        "model": _model_for_employee(sop_file),
+        "messages": [
+            {"role": "system", "content": sop},
+            {"role": "user", "content": contents},
+        ],
+        "temperature": 0.4,
+    }
+    if expect_json:
+        request_options["response_format"] = {"type": "json_object"}
+
+    for attempt in range(1, 4):
         try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=config
-            )
+            response = client.chat.completions.create(**request_options)
             break
-        except ServerError as err:
-            if attempt == len(models_to_try):
+        except (APIConnectionError, APITimeoutError, APIStatusError) as err:
+            retryable = not isinstance(err, APIStatusError) or err.status_code in {
+                408, 409, 429, 500, 502, 503, 504
+            }
+            if not retryable or attempt == 3:
                 raise
             wait_sec = attempt * 5
-            print(f"[⚠️] {model_name} sibuk (503). Mencoba ulang dalam {wait_sec} detik...")
+            print(
+                f"[⚠️] GitHub Models sementara gagal; "
+                f"mencoba ulang dalam {wait_sec} detik."
+            )
             time.sleep(wait_sec)
-    
-    result_text = response.text
+
+    result_text = response.choices[0].message.content
+    if not isinstance(result_text, str) or not result_text.strip():
+        raise RuntimeError(f"{name} returned an empty or non-text response.")
     if expect_json:
         cleaned = clean_json_response(result_text)
         data = json.loads(cleaned)
@@ -441,7 +457,7 @@ def _scene_timing_from_boundaries(scenes, boundary_ticks, total_frames, fps):
 
 
 def generate_scene_voiceovers(
-    script_data, fps=30, min_duration_seconds=90, max_duration_seconds=120
+    script_data, fps=FPS, min_duration_seconds=90, max_duration_seconds=120
 ):
     print("\n[🎙️] Mengirim full_tts_script ke Azure AI Speech...")
     voiceover_path = os.path.join(REMOTION_DIR, "public", "voiceover.mp3")
@@ -557,7 +573,7 @@ def run_tts_only():
     constraints = brief.get("technical_constraints", {})
     synced = generate_scene_voiceovers(
         script_data,
-        fps=constraints.get("fps", 30),
+        fps=constraints.get("fps", FPS),
         min_duration_seconds=constraints.get("min_duration_seconds", 90),
         max_duration_seconds=constraints.get("max_duration_seconds", 120),
     )
@@ -571,7 +587,7 @@ def run_render_only():
 def run_preview_only():
     script_data = load_workspace_json("04_script.json")
     sample_frames, still_paths = capture_preview_frames(
-        script_data.get("total_frames", 2400), script_data.get("scenes")
+        script_data.get("total_frames", 90 * FPS), script_data.get("scenes")
     )
     print(f"[🖼️] Frame preview tersimpan ({sample_frames}): {still_paths}")
     return sample_frames, still_paths
@@ -624,7 +640,7 @@ def start_production(topic):
         f"Brief CIO:\n{json.dumps(zulfi_out, ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nKonsep Kreatif Zibyan:\n{json.dumps(zibyan_out, ensure_ascii=False)}"
     )
     technical_constraints = zulfi_out.get("technical_constraints", {})
-    fps = technical_constraints.get("fps", 30)
+    fps = technical_constraints.get("fps", FPS)
     hafidatus_out = generate_scene_voiceovers(
         hafidatus_out,
         fps=fps,
@@ -705,7 +721,7 @@ def start_production(topic):
     #   Input: 6 Frame hasil render, 05_storyboard.json, 04_script.json
     # ══════════════════════════════════════════════════════
     sample_frames, still_paths = capture_preview_frames(
-        hafidatus_out.get("total_frames", 2400), hafidatus_out.get("scenes")
+        hafidatus_out.get("total_frames", 90 * FPS), hafidatus_out.get("scenes")
     )
 
     tara_out = run_employee(
@@ -735,7 +751,8 @@ def start_production(topic):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Xentra Project 2.5D Video Production Pipeline")
-    parser.add_argument("topic", nargs="?", help="Topik video pendek untuk mode full Gemini API")
+    parser.add_argument("topic", nargs="?", help="Topik video pendek (posisional, opsional)")
+    parser.add_argument("--topic", dest="topic_option", help="Topik video pendek")
     parser.add_argument(
         "--tts-only",
         action="store_true",
@@ -752,5 +769,9 @@ if __name__ == "__main__":
     elif args.preview:
         run_preview_only()
     else:
-        ide_video = args.topic or input("Masukkan ide/topik video pendek hari ini: ")
+        ide_video = args.topic_option or args.topic or os.environ.get("VIDEO_TOPIC")
+        if not ide_video and sys.stdin.isatty():
+            ide_video = input("Masukkan ide/topik video pendek hari ini: ")
+        if not ide_video:
+            parser.error("Provide a topic with --topic, VIDEO_TOPIC, or the positional argument.")
         start_production(ide_video)

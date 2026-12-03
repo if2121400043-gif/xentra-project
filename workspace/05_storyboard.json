@@ -29,7 +29,7 @@
       "scene_id": 1,
       "scene_role": "hook",
       "start_frame": 0,
-      "duration_frames": 129,
+      "duration_frames": 258,
       "audio_file": "audio/scene_1.mp3",
       "context_badge_text": "01 • MISTERI GELI",
       "layout_template": "full_stage_wide",
@@ -53,19 +53,19 @@
         {
           "moment": "gelombang_ketiak",
           "suggested_sfx": "pop",
-          "offset_frame": 22
+          "offset_frame": 44
         },
         {
           "moment": "stempel_hook",
           "suggested_sfx": "glitch",
-          "offset_frame": 96
+          "offset_frame": 192
         }
       ],
       "animation_preset": {
         "entrance": "hard_cut",
         "exit": "hard_cut",
         "camera_motion": "punch_zoom",
-        "camera_shake_frame": 96,
+        "camera_shake_frame": 192,
         "stamp_style": "red_alert",
         "spring_config": {
           "damping": 11,
@@ -96,8 +96,8 @@
     {
       "scene_id": 2,
       "scene_role": "cio_intro",
-      "start_frame": 129,
-      "duration_frames": 136,
+      "start_frame": 258,
+      "duration_frames": 272,
       "audio_file": "audio/scene_2.mp3",
       "context_badge_text": "02 • XENTRA PROJECT",
       "layout_template": "mascot_stage_intro",
@@ -116,17 +116,17 @@
         {
           "moment": "zulfi_muncul",
           "suggested_sfx": "pop",
-          "offset_frame": 3
+          "offset_frame": 6
         },
         {
           "moment": "nama_zulfi",
           "suggested_sfx": "click",
-          "offset_frame": 38
+          "offset_frame": 76
         },
         {
           "moment": "morph_watermark",
           "suggested_sfx": "whoosh",
-          "offset_frame": 130
+          "offset_frame": 260
         }
       ],
       "animation_preset": {
@@ -164,8 +164,8 @@
     {
       "scene_id": 3,
       "scene_role": "content",
-      "start_frame": 265,
-      "duration_frames": 158,
+      "start_frame": 530,
+      "duration_frames": 316,
       "audio_file": "audio/scene_3.mp3",
       "context_badge_text": "03 • BANTAH MITOS",
       "layout_template": "puppet_closeup",
@@ -189,19 +189,19 @@
         {
           "moment": "meter_naik",
           "suggested_sfx": "pop",
-          "offset_frame": 61
+          "offset_frame": 122
         },
         {
           "moment": "stempel_bantah",
           "suggested_sfx": "glitch",
-          "offset_frame": 97
+          "offset_frame": 194
         }
       ],
       "animation_preset": {
         "entrance": "whip_zoom",
         "exit": "hard_cut",
         "camera_motion": "gentle_pan_right",
-        "camera_shake_frame": 97,
+        "camera_shake_frame": 194,
         "stamp_style": "red_alert",
         "spring_config": {
           "damping": 11,
@@ -232,8 +232,8 @@
     {
       "scene_id": 4,
       "scene_role": "content",
-      "start_frame": 423,
-      "duration_frames": 191,
+      "start_frame": 846,
+      "duration_frames": 382,
       "audio_file": "audio/scene_4.mp3",
       "context_badge_text": "04 • DUGAAN SEJARAH",
       "layout_template": "split_screen_dual",
@@ -257,19 +257,19 @@
         {
           "moment": "panel_darwin",
           "suggested_sfx": "click",
-          "offset_frame": 80
+          "offset_frame": 160
         },
         {
           "moment": "stempel_kejutan",
           "suggested_sfx": "ding",
-          "offset_frame": 133
+          "offset_frame": 266
         }
       ],
       "animation_preset": {
         "entrance": "hard_cut",
         "exit": "hard_cut",
         "camera_motion": "split_dual_focus",
-        "camera_shake_frame": 133,
+        "camera_shake_frame": 266,
         "stamp_style": "yellow_pill",
         "spring_config": {
           "damping": 11,
@@ -300,8 +300,8 @@
     {
       "scene_id": 5,
       "scene_role": "content",
-      "start_frame": 614,
-      "duration_frames": 231,
+      "start_frame": 1228,
+      "duration_frames": 462,
       "audio_file": "audio/scene_5.mp3",
       "context_badge_text": "05 • RISET fMRI 1998",
       "layout_template": "floor_perspective_action",
@@ -325,19 +325,19 @@
         {
           "moment": "blakemore_credit",
           "suggested_sfx": "pop",
-          "offset_frame": 100
+          "offset_frame": 200
         },
         {
           "moment": "fmri_scan",
           "suggested_sfx": "ding",
-          "offset_frame": 169
+          "offset_frame": 338
         }
       ],
       "animation_preset": {
         "entrance": "whip_slide",
         "exit": "hard_cut",
         "camera_motion": "slow_zoom_in",
-        "camera_shake_frame": 169,
+        "camera_shake_frame": 338,
         "stamp_style": "blue_info",
         "spring_config": {
           "damping": 11,
@@ -368,8 +368,8 @@
     {
       "scene_id": 6,
       "scene_role": "content",
-      "start_frame": 845,
-      "duration_frames": 181,
+      "start_frame": 1690,
+      "duration_frames": 362,
       "audio_file": "audio/scene_6.mp3",
       "context_badge_text": "06 • HASIL SCAN OTAK",
       "layout_template": "split_screen_dual",
@@ -393,19 +393,19 @@
         {
           "moment": "kulit_aktif",
           "suggested_sfx": "pop",
-          "offset_frame": 104
+          "offset_frame": 208
         },
         {
           "moment": "meredup_stamp",
           "suggested_sfx": "ding",
-          "offset_frame": 90
+          "offset_frame": 180
         }
       ],
       "animation_preset": {
         "entrance": "hard_cut",
         "exit": "hard_cut",
         "camera_motion": "split_dual_focus",
-        "camera_shake_frame": 90,
+        "camera_shake_frame": 180,
         "stamp_style": "blue_info",
         "spring_config": {
           "damping": 11,
@@ -436,8 +436,8 @@
     {
       "scene_id": 7,
       "scene_role": "content",
-      "start_frame": 1026,
-      "duration_frames": 169,
+      "start_frame": 2052,
+      "duration_frames": 338,
       "audio_file": "audio/scene_7.mp3",
       "context_badge_text": "07 • OTAK KECIL",
       "layout_template": "full_stage_wide",
@@ -461,19 +461,19 @@
         {
           "moment": "otak_kecil_muncul",
           "suggested_sfx": "pop",
-          "offset_frame": 34
+          "offset_frame": 68
         },
         {
           "moment": "paket_efference_copy",
           "suggested_sfx": "click",
-          "offset_frame": 101
+          "offset_frame": 202
         }
       ],
       "animation_preset": {
         "entrance": "whip_zoom",
         "exit": "hard_cut",
         "camera_motion": "punch_zoom",
-        "camera_shake_frame": 101,
+        "camera_shake_frame": 202,
         "stamp_style": "yellow_pill",
         "spring_config": {
           "damping": 11,
@@ -504,8 +504,8 @@
     {
       "scene_id": 8,
       "scene_role": "content",
-      "start_frame": 1195,
-      "duration_frames": 177,
+      "start_frame": 2390,
+      "duration_frames": 354,
       "audio_file": "audio/scene_8.mp3",
       "context_badge_text": "08 • ANALOGI CHAT",
       "layout_template": "puppet_closeup",
@@ -529,19 +529,19 @@
         {
           "moment": "ketik_chat",
           "suggested_sfx": "pop",
-          "offset_frame": 76
+          "offset_frame": 152
         },
         {
           "moment": "stempel_tebak",
           "suggested_sfx": "ding",
-          "offset_frame": 123
+          "offset_frame": 246
         }
       ],
       "animation_preset": {
         "entrance": "whip_slide",
         "exit": "hard_cut",
         "camera_motion": "gentle_pan_left",
-        "camera_shake_frame": 123,
+        "camera_shake_frame": 246,
         "stamp_style": "blue_info",
         "spring_config": {
           "damping": 11,
@@ -572,8 +572,8 @@
     {
       "scene_id": 9,
       "scene_role": "content",
-      "start_frame": 1372,
-      "duration_frames": 204,
+      "start_frame": 2744,
+      "duration_frames": 408,
       "audio_file": "audio/scene_9.mp3",
       "context_badge_text": "09 • ROBOT GELI 1999",
       "layout_template": "floor_perspective_action",
@@ -597,19 +597,19 @@
         {
           "moment": "robot_aktif",
           "suggested_sfx": "click",
-          "offset_frame": 74
+          "offset_frame": 148
         },
         {
           "moment": "kendali_tangan",
           "suggested_sfx": "pop",
-          "offset_frame": 139
+          "offset_frame": 278
         }
       ],
       "animation_preset": {
         "entrance": "hard_cut",
         "exit": "hard_cut",
         "camera_motion": "gentle_pan_right",
-        "camera_shake_frame": 74,
+        "camera_shake_frame": 148,
         "stamp_style": "yellow_pill",
         "spring_config": {
           "damping": 11,
@@ -640,8 +640,8 @@
     {
       "scene_id": 10,
       "scene_role": "content",
-      "start_frame": 1576,
-      "duration_frames": 185,
+      "start_frame": 3152,
+      "duration_frames": 370,
       "audio_file": "audio/scene_10.mp3",
       "context_badge_text": "10 • JEDA 0–200 MS",
       "layout_template": "slanted_stamp_spotlight",
@@ -665,19 +665,19 @@
         {
           "moment": "counter_200ms",
           "suggested_sfx": "pop",
-          "offset_frame": 43
+          "offset_frame": 86
         },
         {
           "moment": "stempel_meleset",
           "suggested_sfx": "ding",
-          "offset_frame": 62
+          "offset_frame": 124
         }
       ],
       "animation_preset": {
         "entrance": "whip_zoom",
         "exit": "hard_cut",
         "camera_motion": "punch_zoom",
-        "camera_shake_frame": 104,
+        "camera_shake_frame": 208,
         "stamp_style": "red_alert",
         "spring_config": {
           "damping": 11,
@@ -708,8 +708,8 @@
     {
       "scene_id": 11,
       "scene_role": "content",
-      "start_frame": 1761,
-      "duration_frames": 187,
+      "start_frame": 3522,
+      "duration_frames": 374,
       "audio_file": "audio/scene_11.mp3",
       "context_badge_text": "11 • KNISMESIS",
       "layout_template": "split_screen_dual",
@@ -733,19 +733,19 @@
         {
           "moment": "stempel_knismesis",
           "suggested_sfx": "pop",
-          "offset_frame": 74
+          "offset_frame": 148
         },
         {
           "moment": "sensor_terasa",
           "suggested_sfx": "click",
-          "offset_frame": 112
+          "offset_frame": 224
         }
       ],
       "animation_preset": {
         "entrance": "hard_cut",
         "exit": "hard_cut",
         "camera_motion": "split_dual_focus",
-        "camera_shake_frame": 74,
+        "camera_shake_frame": 148,
         "stamp_style": "yellow_pill",
         "spring_config": {
           "damping": 11,
@@ -776,8 +776,8 @@
     {
       "scene_id": 12,
       "scene_role": "content",
-      "start_frame": 1948,
-      "duration_frames": 191,
+      "start_frame": 3896,
+      "duration_frames": 382,
       "audio_file": "audio/scene_12.mp3",
       "context_badge_text": "12 • ZONA RENTAN",
       "layout_template": "full_stage_wide",
@@ -801,19 +801,19 @@
         {
           "moment": "titik_leher",
           "suggested_sfx": "pop",
-          "offset_frame": 62
+          "offset_frame": 124
         },
         {
           "moment": "stempel_menghindar",
           "suggested_sfx": "ding",
-          "offset_frame": 136
+          "offset_frame": 272
         }
       ],
       "animation_preset": {
         "entrance": "whip_slide",
         "exit": "hard_cut",
         "camera_motion": "slow_zoom_in",
-        "camera_shake_frame": 136,
+        "camera_shake_frame": 272,
         "stamp_style": "red_alert",
         "spring_config": {
           "damping": 11,
@@ -844,8 +844,8 @@
     {
       "scene_id": 13,
       "scene_role": "content",
-      "start_frame": 2139,
-      "duration_frames": 186,
+      "start_frame": 4278,
+      "duration_frames": 372,
       "audio_file": "audio/scene_13.mp3",
       "context_badge_text": "13 • DATA SURVEI",
       "layout_template": "slanted_stamp_spotlight",
@@ -869,19 +869,19 @@
         {
           "moment": "respons_senyum",
           "suggested_sfx": "pop",
-          "offset_frame": 99
+          "offset_frame": 198
         },
         {
           "moment": "stempel_respons_campuran",
           "suggested_sfx": "glitch",
-          "offset_frame": 136
+          "offset_frame": 272
         }
       ],
       "animation_preset": {
         "entrance": "whip_zoom",
         "exit": "hard_cut",
         "camera_motion": "punch_zoom",
-        "camera_shake_frame": 136,
+        "camera_shake_frame": 272,
         "stamp_style": "red_alert",
         "spring_config": {
           "damping": 11,
@@ -912,8 +912,8 @@
     {
       "scene_id": 14,
       "scene_role": "content",
-      "start_frame": 2325,
-      "duration_frames": 188,
+      "start_frame": 4650,
+      "duration_frames": 376,
       "audio_file": "audio/scene_14.mp3",
       "context_badge_text": "14 • PENGECUALIAN",
       "layout_template": "puppet_closeup",
@@ -937,19 +937,19 @@
         {
           "moment": "sorot_pengecualian",
           "suggested_sfx": "pop",
-          "offset_frame": 33
+          "offset_frame": 66
         },
         {
           "moment": "stempel_anomali",
           "suggested_sfx": "ding",
-          "offset_frame": 110
+          "offset_frame": 220
         }
       ],
       "animation_preset": {
         "entrance": "hard_cut",
         "exit": "hard_cut",
         "camera_motion": "gentle_pan_left",
-        "camera_shake_frame": 110,
+        "camera_shake_frame": 220,
         "stamp_style": "blue_info",
         "spring_config": {
           "damping": 11,
@@ -980,8 +980,8 @@
     {
       "scene_id": 15,
       "scene_role": "content",
-      "start_frame": 2513,
-      "duration_frames": 208,
+      "start_frame": 5026,
+      "duration_frames": 416,
       "audio_file": "audio/scene_15.mp3",
       "context_badge_text": "15 • FILTER PINTAR",
       "layout_template": "floor_perspective_action",
@@ -1005,14 +1005,14 @@
         {
           "moment": "perisai_siaga",
           "suggested_sfx": "chime",
-          "offset_frame": 98
+          "offset_frame": 196
         }
       ],
       "animation_preset": {
         "entrance": "whip_slide",
         "exit": "hard_cut",
         "camera_motion": "slow_zoom_in",
-        "camera_shake_frame": 98,
+        "camera_shake_frame": 196,
         "stamp_style": "yellow_pill",
         "spring_config": {
           "damping": 11,
@@ -1043,8 +1043,8 @@
     {
       "scene_id": 16,
       "scene_role": "audience_cta",
-      "start_frame": 2721,
-      "duration_frames": 166,
+      "start_frame": 5442,
+      "duration_frames": 332,
       "audio_file": "audio/scene_16.mp3",
       "context_badge_text": "16 • SUARA AUDIENS",
       "layout_template": "stage_cta_finale",
@@ -1068,7 +1068,7 @@
         {
           "moment": "cta_chime",
           "suggested_sfx": "chime",
-          "offset_frame": 73
+          "offset_frame": 146
         }
       ],
       "animation_preset": {

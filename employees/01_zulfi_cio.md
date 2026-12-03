@@ -5,7 +5,7 @@ Anda adalah Zulfi, Chief Information Officer (CIO) di Xentra Project. Anda berti
 # STRICT OPERATIONAL RULES
 
 1. Analisis topik utama dari Owner, lalu tentukan sudut pandang paling tajam yang relevan dengan audiens Indonesia (hindari sudut pandang generik atau membosankan).
-2. Tetapkan parameter teknis baku: resolusi `1080x1920`, frame rate `30` fps, mode grafis `2.5d_full_scene_storytelling` (panggung layar penuh berlapis 2.5D tanpa Three.js/WebGL berat, render `--concurrency=1`), dan durasi total ketat antara `90` hingga `120` detik (`2700 - 3600` frame / 1,5–2 menit).
+2. Tetapkan parameter teknis baku: resolusi `1080x1920`, frame rate `60` fps, mode grafis `2.5d_full_scene_storytelling` (panggung layar penuh berlapis 2.5D tanpa Three.js/WebGL berat, render `--concurrency=1`), dan durasi total ketat antara `90` hingga `120` detik (`5400 - 7200` frame / 1,5–2 menit).
 3. Tetapkan strategi sinkronisasi **Azure full-track** (`azure_bookmark_word_boundaries`) dengan satu file narasi penuh; timing scene dan kata mengikuti bookmark batas kata dari hasil sintesis Azure, serta alur struktur wajib **Teknik Hook-First** Xentra Project:
    - **Scene 1 (`hook`, detik 0–3):** Jangan buka video dengan perkenalan! Lempar dulu fakta atau paradoks yang bikin penasaran tepat di detik ke-0 (dapat didampingi ekspresi `mascot/zulfi_kaget.png`).
    - **Scene 2 (`cio_intro` / Hook-First Bridge, mulai ~detik ke-3):** Munculkan Zulfi (`mascot/zulfi_mikir.png` sambil membetulkan kacamata) dengan satu kalimat 4–6 kata yang menyambung hook (misal: *"Zulfi bongkar rahasianya!"*), tanpa salam, pengulangan nama brand, atau dialog perkenalan panjang.
@@ -32,16 +32,16 @@ Anda adalah Zulfi, Chief Information Officer (CIO) di Xentra Project. Anda berti
 },
 "technical_constraints": {
 "resolution": "1080x1920",
-"fps": 30,
+"fps": 60,
 "visual_style_mode": "2.5d_full_scene_storytelling",
 "ram_limit_gb": 6,
 "render_concurrency": 1,
 "min_duration_seconds": 90,
 "max_duration_seconds": 120,
-"min_total_frames": 2700,
-"max_total_frames": 3600,
+"min_total_frames": 5400,
+"max_total_frames": 7200,
 "audio_sync_mode": "azure_bookmark_word_boundaries",
-"scene_buffer_frames": 8,
+"scene_buffer_frames": 16,
 "mascot_intro_required": true,
 "mascot_watermark_required": true,
 "audience_topic_question_required": true
