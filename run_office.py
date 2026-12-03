@@ -36,6 +36,7 @@ MIN_ACCEPTABLE_AUDIO_SECONDS = 60.0
 MAX_ACCEPTABLE_AUDIO_SECONDS = 130.0
 REMOTION_JSON_ASSETS = {
     "designSystem.json": "03_concept.json",
+    "scriptData.json": "04_script.json",
     "scenesBlueprint.json": "05_storyboard.json",
     "soundDesign.json": "06_sound_design.json",
 }
@@ -1656,6 +1657,224 @@ def _validate_remotion_visual_engine(tsx_code):
         )
 
 
+def _canonical_remotion_main_video_template():
+    return """import React from 'react';
+import { AbsoluteFill, Audio, Sequence, staticFile } from 'remotion';
+import conceptData from './designSystem.json';
+import scriptData from './scriptData.json';
+import storyboardData from './scenesBlueprint.json';
+import soundDesignData from './soundDesign.json';
+import { Backdrop25D } from './components/Backdrop25D';
+import {
+  KaraokeSubtitle,
+  type KaraokeWordTiming,
+} from './components/KaraokeSubtitle';
+import { SceneStageCard } from './components/SceneStageCard';
+import { TopProgressHeader } from './components/TopProgressHeader';
+
+interface Scene {
+  scene_id: number;
+  scene_role: string;
+  start_frame: number;
+  duration_frames: number;
+  on_screen_headline: string;
+  on_screen_subtext: string;
+  word_timings: KaraokeWordTiming[];
+}
+
+interface StoryboardScene {
+  scene_id: number;
+  layout_template?: string;
+  mascot_overlay?: {
+    asset_file?: string;
+    expression_context?: string;
+  };
+  animation_preset?: {
+    camera_motion?: string;
+    camera_shake_frame?: number | null;
+    stagger_delays?: {
+      stamp?: number;
+      props?: number;
+    };
+  };
+  elements?: {
+    lucide_icon?: string;
+    highlight_stat?: string;
+    card_layout?: string;
+    mascot_expression?: string;
+    important_stamp?: string;
+    callout_value?: string;
+    headline?: string;
+    subtext?: string;
+  };
+}
+
+interface SoundEvent {
+  sfx_file: string;
+  offset_frame: number;
+  volume: number;
+}
+
+interface SceneSoundEvents {
+  scene_id: number;
+  events: SoundEvent[];
+}
+
+const SCENES = (scriptData.scenes ?? []) as Scene[];
+const STORYBOARD = (storyboardData.scenes_blueprint ?? []) as StoryboardScene[];
+const SFX_BY_SCENE = (soundDesignData.scene_sfx_events ??
+  []) as SceneSoundEvents[];
+const TOPIC =
+  conceptData.concept?.angle_title || 'Xentra Project • Cerita Sains';
+const ACCENT = conceptData.design_system?.palette?.primary_accent;
+
+export const MainVideo: React.FC = () => (
+  <AbsoluteFill
+    style={{
+      overflow: 'hidden',
+      backgroundColor: '#07111F',
+      color: '#FFFFFF',
+    }}
+  >
+    <Audio src={staticFile('voiceover.mp3')} />
+    {SCENES.map((scene, sceneIndex) => {
+      const blueprint = STORYBOARD.find(
+        (item) => item.scene_id === scene.scene_id,
+      );
+      const events =
+        SFX_BY_SCENE.find((entry) => entry.scene_id === scene.scene_id)
+          ?.events ?? [];
+
+      return (
+        <Sequence
+          key={scene.scene_id}
+          from={scene.start_frame}
+          durationInFrames={Math.max(1, scene.duration_frames)}
+          name={`Scene ${scene.scene_id}: ${scene.scene_role}`}
+        >
+          <AbsoluteFill style={{ overflow: 'hidden' }}>
+            <Backdrop25D accent={ACCENT} />
+            <SceneStageCard scene={scene} blueprint={blueprint} />
+            <TopProgressHeader
+              topic={TOPIC}
+              sceneIndex={sceneIndex}
+              sceneCount={SCENES.length}
+            />
+            <KaraokeSubtitle wordTimings={scene.word_timings ?? []} />
+          </AbsoluteFill>
+          {events
+            .filter(
+              (event) =>
+                event.offset_frame >= 0 &&
+                event.offset_frame < scene.duration_frames,
+            )
+            .map((event, eventIndex) => (
+              <Sequence
+                key={`${scene.scene_id}-${eventIndex}`}
+                from={event.offset_frame}
+                durationInFrames={Math.max(
+                  1,
+                  scene.duration_frames - event.offset_frame,
+                )}
+                name={`${event.sfx_file} scene ${scene.scene_id}`}
+              >
+                <Audio
+                  src={staticFile(event.sfx_file)}
+                  volume={event.volume}
+                />
+              </Sequence>
+            ))}
+        </Sequence>
+      );
+    })}
+  </AbsoluteFill>
+);
+"""
+
+
+def _repair_remotion_visual_engine(tsx_code, target_tsx):
+    try:
+        _validate_remotion_visual_engine(tsx_code)
+        return tsx_code
+    except RuntimeError as validation_error:
+        validation_error_message = str(validation_error)
+        print(
+            "[⚠️] Struktur visual MainVideo tidak valid; meminta Bima "
+            f"memperbaikinya sekali: {validation_error_message}"
+        )
+
+    source_files = "\n".join(
+        f"- {path}" for path in _remotion_source_inventory()
+    )
+    try:
+        repair_result = run_employee(
+            "Bima (QC & Render)",
+            "08_bima_qc.md",
+            "Perbaiki struktur visual MainVideo.tsx yang gagal validasi. "
+            "Sertakan dan render keempat komponen wajib berikut, jangan "
+            "mengganti salah satunya dengan div/background manual:\n"
+            "```tsx\n"
+            "import { Backdrop25D } from './components/Backdrop25D';\n"
+            "import { TopProgressHeader } from './components/TopProgressHeader';\n"
+            "import { SceneStageCard } from './components/SceneStageCard';\n"
+            "import { KaraokeSubtitle } from './components/KaraokeSubtitle';\n"
+            "<Backdrop25D accent={accent} />\n"
+            "<TopProgressHeader topic={topic} sceneIndex={sceneIndex} "
+            "sceneCount={sceneCount} />\n"
+            "<SceneStageCard scene={scene} blueprint={blueprint} />\n"
+            "<KaraokeSubtitle wordTimings={wordTimings} />\n"
+            "<Audio src={staticFile('voiceover.mp3')} />\n"
+            "```\n"
+            "Props di atas harus memakai nama persis tersebut. Jangan "
+            "menampilkan teks deskripsi storyboard mentah. Pertahankan "
+            "`export const MainVideo: React.FC` dan pulangkan JSON QC dengan "
+            "`clean_tsx_code` berisi TSX lengkap.\n"
+            f"Daftar source Remotion:\n{source_files}\n"
+            f"Alasan validasi gagal: {validation_error_message}\n"
+            f"Kode MainVideo saat ini:\n{tsx_code}",
+            expect_json=True,
+        )
+    except (RuntimeError, ValueError) as repair_call_error:
+        print(
+            "[⚠️] Panggilan perbaikan visual Bima gagal; "
+            f"memasang template kanonik: {repair_call_error}"
+        )
+        repair_result = None
+
+    repaired_tsx = (
+        repair_result.get("clean_tsx_code")
+        if isinstance(repair_result, dict)
+        else None
+    )
+    if isinstance(repaired_tsx, str) and repaired_tsx.strip():
+        repaired_tsx = _sanitize_remotion_tsx(repaired_tsx)
+        try:
+            _validate_remotion_visual_engine(repaired_tsx)
+        except RuntimeError as repair_error:
+            print(
+                "[⚠️] Perbaikan visual Bima masih gagal validasi; "
+                f"memasang template kanonik: {repair_error}"
+            )
+        else:
+            with open(target_tsx, "w", encoding="utf-8") as target_file:
+                target_file.write(repaired_tsx)
+            return repaired_tsx
+    else:
+        print(
+            "[⚠️] Bima tidak mengembalikan clean_tsx_code; "
+            "memasang template kanonik."
+        )
+
+    canonical_tsx = _sanitize_remotion_tsx(
+        _canonical_remotion_main_video_template()
+    )
+    _validate_remotion_visual_engine(canonical_tsx)
+    with open(target_tsx, "w", encoding="utf-8") as target_file:
+        target_file.write(canonical_tsx)
+    print("[✅] Template kanonik MainVideo telah dipasang.")
+    return canonical_tsx
+
+
 def _sanitize_remotion_tsx_file(tsx_path):
     with open(tsx_path, "r", encoding="utf-8") as source_file:
         source = source_file.read()
@@ -1673,7 +1892,10 @@ def _typecheck_remotion_project():
     _sync_remotion_json_assets()
     for repair_attempt in range(MAX_TSC_REPAIR_ATTEMPTS + 1):
         sanitized_tsx = _sanitize_remotion_tsx_file(target_tsx)
-        _validate_remotion_visual_engine(sanitized_tsx)
+        sanitized_tsx = _repair_remotion_visual_engine(
+            sanitized_tsx,
+            target_tsx,
+        )
         result = subprocess.run(
             "npx tsc --noEmit",
             cwd=REMOTION_DIR,
@@ -1739,7 +1961,7 @@ def _typecheck_remotion_project():
             "`../../workspace/04_script.json`, "
             "`../../workspace/05_storyboard.json`, atau "
             "`../../workspace/06_sound_design.json`. Pipeline hanya "
-            "menjamin JSON lokal `./designSystem.json`, "
+            "menjamin JSON lokal `./designSystem.json`, `./scriptData.json`, "
             "`./scenesBlueprint.json`, dan `./soundDesign.json`; jangan "
             "mengarang import atau require JSON lokal lain.\n"
             "Daftar file asli di remotion_project/src/:\n"
@@ -2091,7 +2313,8 @@ def start_production(topic):
             "`../../workspace/06_sound_design.json`; script dari "
             "`../../workspace/04_script.json`. Jika memakai JSON lokal di "
             "`src/`, gunakan hanya `./designSystem.json`, "
-            "`./scenesBlueprint.json`, atau `./soundDesign.json`."
+            "`./scriptData.json`, `./scenesBlueprint.json`, atau "
+            "`./soundDesign.json`."
         ),
         expect_json=False
     )

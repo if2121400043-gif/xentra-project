@@ -20,6 +20,7 @@ from run_office import (
     _rate_limit_wait_seconds,
     _sanitize_remotion_tsx,
     _sanitize_remotion_spring_fps,
+    _repair_remotion_visual_engine,
     _validate_remotion_visual_engine,
     _sanitize_missing_local_json_imports,
     _sanitize_workspace_public_asset_references,
@@ -804,6 +805,58 @@ const Visual = () => (
         with self.assertRaisesRegex(RuntimeError, "raw storyboard description"):
             _validate_remotion_visual_engine(source + "// visual_direction\n")
 
+    def test_visual_engine_repair_falls_back_to_canonical_template_after_bima(self):
+        source_file = mock_open()
+        with (
+            patch(
+                "run_office._validate_remotion_visual_engine",
+                side_effect=[
+                    RuntimeError("missing Backdrop25D"),
+                    RuntimeError("missing Backdrop25D"),
+                    None,
+                ],
+            ) as validate,
+            patch(
+                "run_office._remotion_source_inventory",
+                return_value=["MainVideo.tsx"],
+            ),
+            patch(
+                "run_office.run_employee",
+                return_value={"clean_tsx_code": "const Broken = () => null;"},
+            ) as bima,
+            patch(
+                "run_office._sanitize_remotion_tsx",
+                side_effect=lambda source: source,
+            ),
+            patch("builtins.open", source_file),
+        ):
+            repaired = _repair_remotion_visual_engine(
+                "const Broken = () => null;",
+                "/tmp/MainVideo.tsx",
+            )
+
+        self.assertEqual(validate.call_count, 3)
+        bima.assert_called_once()
+        repair_prompt = bima.call_args.args[2]
+        self.assertIn("Backdrop25D accent={accent}", repair_prompt)
+        self.assertIn("TopProgressHeader topic={topic}", repair_prompt)
+        self.assertIn("SceneStageCard scene={scene}", repair_prompt)
+        self.assertIn("KaraokeSubtitle wordTimings={wordTimings}", repair_prompt)
+        self.assertIn("div/background manual", repair_prompt)
+        self.assertIn("from './scriptData.json'", repaired)
+        self.assertIn("<Audio src={staticFile('voiceover.mp3')} />", repaired)
+        for component in (
+            "Backdrop25D",
+            "TopProgressHeader",
+            "SceneStageCard",
+            "KaraokeSubtitle",
+        ):
+            self.assertIn(f"<{component}", repaired)
+        self.assertEqual(
+            source_file().write.call_args.args[0],
+            repaired,
+        )
+
     def test_remotion_sanitizer_normalizes_interpolate_and_dynamic_data_types(self):
         source = """const value = interpolate(frame, [0, 1], [1, 2], {
   extrapolate: "clamp",
@@ -917,11 +970,13 @@ const sfx = staticFile('sfx/missing.wav');
             os.makedirs(workspace_dir)
             expected = {
                 "designSystem.json": {"design_system": {"accent": "#f00"}},
+                "scriptData.json": {"scenes": [{"scene_id": 1}]},
                 "scenesBlueprint.json": {"scenes_blueprint": [{"scene_id": 1}]},
                 "soundDesign.json": {"scene_sfx_events": []},
             }
             workspace_sources = {
                 "designSystem.json": "03_concept.json",
+                "scriptData.json": "04_script.json",
                 "scenesBlueprint.json": "05_storyboard.json",
                 "soundDesign.json": "06_sound_design.json",
             }
