@@ -82,6 +82,16 @@ class SceneTimingTests(unittest.TestCase):
 
     def test_run_employee_uses_chat_completions_and_json_mode(self):
         response_body = _completion_body('{"valid": true}')
+        output = StringIO()
+
+        def open_request(request, timeout):
+            self.assertIn(
+                "Target URL: https://models.github.ai/inference/chat/completions",
+                output.getvalue(),
+            )
+            self.assertIn("Model: openai/gpt-4o-mini", output.getvalue())
+            return _FakeHTTPResponse(response_body)
+
         with (
             patch.dict(
                 os.environ,
@@ -89,9 +99,10 @@ class SceneTimingTests(unittest.TestCase):
             ),
             patch(
                 "run_office.urllib.request.urlopen",
-                return_value=_FakeHTTPResponse(response_body),
+                side_effect=open_request,
             ) as urlopen,
             patch("run_office.read_sop", return_value="Return valid JSON."),
+            redirect_stdout(output),
         ):
             result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
 
@@ -104,10 +115,17 @@ class SceneTimingTests(unittest.TestCase):
         headers = {key.lower(): value for key, value in request.header_items()}
         self.assertEqual(headers["authorization"], "Bearer models-token")
         self.assertEqual(headers["content-type"], "application/json")
-        self.assertEqual(headers["accept"], "application/json")
+        self.assertEqual(headers["accept"], "application/vnd.github+json")
+        self.assertEqual(headers["x-github-api-version"], "2022-11-28")
+        self.assertEqual(headers["user-agent"], "XentraProject/1.0")
         payload = json.loads(request.data)
         self.assertEqual(payload["model"], "openai/gpt-4o-mini")
         self.assertEqual(payload["response_format"], {"type": "json_object"})
+        self.assertIn(
+            "Target URL: https://models.github.ai/inference/chat/completions",
+            output.getvalue(),
+        )
+        self.assertIn("Model: openai/gpt-4o-mini", output.getvalue())
 
     def test_selects_larger_model_for_reza_and_bima_payloads(self):
         with (

@@ -192,16 +192,20 @@ def _log_http_failure(name, status_code, response_headers, raw_body):
 
 
 def _request_completion_with_retries(name, model, request_options, expect_json):
-    api_key = _get_api_key()
+    token = _get_api_key()
     payload = {"model": model, **request_options}
     request_body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request_headers = {
-        "Authorization": f"Bearer {api_key}",
+        "Authorization": f"Bearer {token}",
         "Content-Type": "application/json",
-        "Accept": "application/json",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "XentraProject/1.0",
     }
 
     for attempt in range(1, 4):
+        print(f"Target URL: {GITHUB_MODELS_URL}")
+        print(f"Model: {model}")
         request = urllib.request.Request(
             GITHUB_MODELS_URL,
             data=request_body,
