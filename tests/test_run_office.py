@@ -93,6 +93,29 @@ class SceneTimingTests(unittest.TestCase):
 
         self.assertEqual(result, {"valid": True})
 
+    def test_run_employee_retries_invalid_json_response(self):
+        responses = iter(["OK", '{"valid": true}'])
+        requests = []
+
+        def create(**kwargs):
+            requests.append(kwargs)
+            return next(responses)
+
+        client = SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(create=create)
+            )
+        )
+        with (
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+            patch("run_office.get_client", return_value=client),
+        ):
+            result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+
+        self.assertEqual(result, {"valid": True})
+        self.assertEqual(len(requests), 2)
+        self.assertIn("not valid JSON", requests[1]["messages"][-1]["content"])
+
     def test_run_employee_logs_full_invalid_string_response(self):
         server_error = "GitHub Models error: model temporarily unavailable"
         client = SimpleNamespace(

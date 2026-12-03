@@ -206,7 +206,6 @@ def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None
                 model=_model_for_employee(sop_file),
                 **request_options,
             )
-            break
         except (APIConnectionError, APITimeoutError, APIStatusError) as err:
             retryable = not isinstance(err, APIStatusError) or err.status_code in {
                 408, 409, 429, 500, 502, 503, 504
@@ -219,36 +218,54 @@ def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None
                 f"mencoba ulang dalam {wait_sec} detik."
             )
             time.sleep(wait_sec)
+            continue
 
-    if isinstance(response, str):
-        result_text = response
-    else:
-        result_text = response.choices[0].message.content
+        if isinstance(response, str):
+            result_text = response
+        else:
+            result_text = response.choices[0].message.content
 
-    if not isinstance(result_text, str) or not result_text.strip():
-        raise RuntimeError(f"{name} returned an empty or non-text response.")
-    if expect_json:
-        cleaned = clean_json_response(result_text)
-        try:
-            data = json.loads(cleaned)
-        except json.JSONDecodeError:
-            print(f"[❌] {name} returned invalid JSON. Raw response:\n{result_text}")
-            raise
-        print(f"[✅] {name} selesai (JSON valid).")
-        return data
-    else:
-        # Bersihkan pembungkus markdown jika ada untuk kode TSX
-        cleaned = result_text.strip()
-        if cleaned.startswith("```tsx"):
-            cleaned = cleaned[6:]
-        elif cleaned.startswith("```typescript"):
-            cleaned = cleaned[13:]
-        elif cleaned.startswith("```"):
-            cleaned = cleaned[3:]
-        if cleaned.endswith("```"):
-            cleaned = cleaned[:-3]
-        print(f"[✅] {name} selesai menulis kode.")
-        return cleaned.strip()
+        if not isinstance(result_text, str) or not result_text.strip():
+            raise RuntimeError(f"{name} returned an empty or non-text response.")
+        if expect_json:
+            cleaned = clean_json_response(result_text)
+            try:
+                data = json.loads(cleaned)
+            except json.JSONDecodeError:
+                if attempt < 3:
+                    print(
+                        f"[⚠️] {name} returned invalid JSON; "
+                        "requesting a corrected response."
+                    )
+                    request_options["messages"].append({
+                        "role": "user",
+                        "content": (
+                            "Your previous response was not valid JSON. "
+                            "Follow the original request and return only a valid "
+                            "JSON object, without markdown or other text."
+                        ),
+                    })
+                    continue
+                print(
+                    f"[❌] {name} returned invalid JSON. "
+                    f"Raw response:\n{result_text}"
+                )
+                raise
+            print(f"[✅] {name} selesai (JSON valid).")
+            return data
+        else:
+            # Bersihkan pembungkus markdown jika ada untuk kode TSX
+            cleaned = result_text.strip()
+            if cleaned.startswith("```tsx"):
+                cleaned = cleaned[6:]
+            elif cleaned.startswith("```typescript"):
+                cleaned = cleaned[13:]
+            elif cleaned.startswith("```"):
+                cleaned = cleaned[3:]
+            if cleaned.endswith("```"):
+                cleaned = cleaned[:-3]
+            print(f"[✅] {name} selesai menulis kode.")
+            return cleaned.strip()
 
 def _synthesize_tts_file(
     script_data,
