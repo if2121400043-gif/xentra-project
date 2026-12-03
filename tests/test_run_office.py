@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 from run_office import (
     _escape_text_with_breath_breaks,
-    _model_for_employee,
     _scene_timing_from_boundaries,
     log_token_source,
     run_employee,
@@ -42,6 +41,11 @@ def _completion_body(content):
 
 
 class SceneTimingTests(unittest.TestCase):
+    def setUp(self):
+        self.employee_calls_patch = patch("run_office._employee_calls_started", 0)
+        self.employee_calls_patch.start()
+        self.addCleanup(self.employee_calls_patch.stop)
+
     def test_uses_azure_word_offsets_for_contiguous_scene_and_word_timings(self):
         scenes = [
             {"voiceover_text": "Coba gelitik"},
@@ -75,27 +79,26 @@ class SceneTimingTests(unittest.TestCase):
                 fps=60,
             )
 
-    def test_selects_larger_model_for_code_employees(self):
-        self.assertEqual(_model_for_employee("07_reza_coder.md"), "openai/gpt-4o")
-        self.assertEqual(_model_for_employee("08_bima_qc.md"), "openai/gpt-4o")
-        self.assertEqual(_model_for_employee("04_hafidatus_script.md"), "openai/gpt-4o-mini")
-
-    def test_run_employee_uses_chat_completions_and_json_mode(self):
+    def test_run_employee_uses_azure_deployment_url_headers_and_json_mode(self):
         response_body = _completion_body('{"valid": true}')
         output = StringIO()
 
         def open_request(request, timeout):
             self.assertIn(
-                "Target URL: https://models.github.ai/inference/chat/completions",
+                "Target URL: https://azure.example/openai/deployments/"
+                "gpt-4.1-mini/chat/completions?api-version=2024-08-01-preview",
                 output.getvalue(),
             )
-            self.assertIn("Model: openai/gpt-4o-mini", output.getvalue())
+            self.assertIn("Model: gpt-4.1-mini", output.getvalue())
             return _FakeHTTPResponse(response_body)
 
         with (
             patch.dict(
                 os.environ,
-                {"GH_MODELS_TOKEN": "models-token", "GITHUB_TOKEN": "github-token"},
+                {
+                    "AZURE_OPENAI_KEY": "azure-key",
+                    "AZURE_OPENAI_ENDPOINT": "https://azure.example/",
+                },
             ),
             patch(
                 "run_office.urllib.request.urlopen",
@@ -110,26 +113,34 @@ class SceneTimingTests(unittest.TestCase):
         request = urlopen.call_args.args[0]
         self.assertEqual(
             request.full_url,
-            "https://models.github.ai/inference/chat/completions",
+            "https://azure.example/openai/deployments/gpt-4.1-mini/"
+            "chat/completions?api-version=2024-08-01-preview",
         )
         headers = {key.lower(): value for key, value in request.header_items()}
-        self.assertEqual(headers["authorization"], "Bearer models-token")
+        self.assertEqual(headers["api-key"], "azure-key")
         self.assertEqual(headers["content-type"], "application/json")
-        self.assertEqual(headers["accept"], "application/vnd.github+json")
-        self.assertEqual(headers["x-github-api-version"], "2022-11-28")
-        self.assertEqual(headers["user-agent"], "XentraProject/1.0")
+        self.assertNotIn("authorization", headers)
         payload = json.loads(request.data)
-        self.assertEqual(payload["model"], "openai/gpt-4o-mini")
+        self.assertNotIn("model", payload)
+        self.assertIn("messages", payload)
+        self.assertEqual(payload["temperature"], 0.4)
         self.assertEqual(payload["response_format"], {"type": "json_object"})
         self.assertIn(
-            "Target URL: https://models.github.ai/inference/chat/completions",
+            "Target URL: https://azure.example/openai/deployments/"
+            "gpt-4.1-mini/chat/completions?api-version=2024-08-01-preview",
             output.getvalue(),
         )
-        self.assertIn("Model: openai/gpt-4o-mini", output.getvalue())
+        self.assertIn("Model: gpt-4.1-mini", output.getvalue())
 
-    def test_selects_larger_model_for_reza_and_bima_payloads(self):
+    def test_non_json_employee_payload_omits_response_format(self):
         with (
-            patch.dict(os.environ, {"GH_MODELS_TOKEN": "models-token"}),
+            patch.dict(
+                os.environ,
+                {
+                    "AZURE_OPENAI_KEY": "azure-key",
+                    "AZURE_OPENAI_ENDPOINT": "https://azure.example",
+                },
+            ),
             patch(
                 "run_office.urllib.request.urlopen",
                 return_value=_FakeHTTPResponse(_completion_body("export default {};")),
@@ -144,7 +155,6 @@ class SceneTimingTests(unittest.TestCase):
             )
 
         payload = json.loads(urlopen.call_args.args[0].data)
-        self.assertEqual(payload["model"], "openai/gpt-4o")
         self.assertNotIn("response_format", payload)
 
     def test_run_employee_retries_invalid_json_response(self):
@@ -153,7 +163,13 @@ class SceneTimingTests(unittest.TestCase):
             _FakeHTTPResponse(_completion_body('{"valid": true}')),
         ]
         with (
-            patch.dict(os.environ, {"GH_MODELS_TOKEN": "models-token"}),
+            patch.dict(
+                os.environ,
+                {
+                    "AZURE_OPENAI_KEY": "azure-key",
+                    "AZURE_OPENAI_ENDPOINT": "https://azure.example",
+                },
+            ),
             patch("run_office.read_sop", return_value="Return valid JSON."),
             patch("run_office.urllib.request.urlopen", side_effect=responses),
             patch("run_office.time.sleep") as sleep,
@@ -163,13 +179,44 @@ class SceneTimingTests(unittest.TestCase):
         self.assertEqual(result, {"valid": True})
         sleep.assert_called_once_with(5)
 
+    def test_waits_seven_seconds_between_employee_calls(self):
+        response_body = _completion_body('{"valid": true}')
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "AZURE_OPENAI_KEY": "azure-key",
+                    "AZURE_OPENAI_ENDPOINT": "https://azure.example",
+                },
+            ),
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+            patch(
+                "run_office.urllib.request.urlopen",
+                side_effect=[
+                    _FakeHTTPResponse(response_body),
+                    _FakeHTTPResponse(response_body),
+                ],
+            ),
+            patch("run_office.time.sleep") as sleep,
+        ):
+            run_employee("First", "01_zulfi_cio.md", "Create a brief.")
+            run_employee("Second", "02_zibyan_cmo.md", "Create a brief.")
+
+        sleep.assert_called_once_with(7)
+
     def test_run_employee_logs_full_invalid_string_response(self):
         raw_body = _completion_body("OK")
         headers = {"Content-Type": "text/plain", "X-Request-ID": "request-123"}
         responses = [_FakeHTTPResponse(raw_body, headers=headers) for _ in range(3)]
         output = StringIO()
         with (
-            patch.dict(os.environ, {"GH_MODELS_TOKEN": "models-token"}),
+            patch.dict(
+                os.environ,
+                {
+                    "AZURE_OPENAI_KEY": "azure-key",
+                    "AZURE_OPENAI_ENDPOINT": "https://azure.example",
+                },
+            ),
             patch("run_office.read_sop", return_value="Return valid JSON."),
             patch("run_office.urllib.request.urlopen", side_effect=responses),
             patch("run_office.time.sleep"),
@@ -186,7 +233,8 @@ class SceneTimingTests(unittest.TestCase):
         raw_body = b"Unauthorized"
         headers = {"X-Error-Code": "BadToken"}
         http_error = urllib.error.HTTPError(
-            "https://models.github.ai/inference/chat/completions",
+            "https://azure.example/openai/deployments/gpt-4.1-mini/"
+            "chat/completions?api-version=2024-08-01-preview",
             401,
             "Unauthorized",
             headers,
@@ -194,7 +242,13 @@ class SceneTimingTests(unittest.TestCase):
         )
         output = StringIO()
         with (
-            patch.dict(os.environ, {"GH_MODELS_TOKEN": "models-token"}),
+            patch.dict(
+                os.environ,
+                {
+                    "AZURE_OPENAI_KEY": "azure-key",
+                    "AZURE_OPENAI_ENDPOINT": "https://azure.example",
+                },
+            ),
             patch("run_office.read_sop", return_value="Return valid JSON."),
             patch("run_office.urllib.request.urlopen", side_effect=http_error),
             redirect_stdout(output),
@@ -206,23 +260,66 @@ class SceneTimingTests(unittest.TestCase):
         self.assertIn("'X-Error-Code': 'BadToken'", output.getvalue())
         self.assertIn("Unauthorized", output.getvalue())
 
-    def test_request_falls_back_to_github_token(self):
-        response_body = _completion_body('{"valid": true}')
+    def test_retries_http_429_after_retry_after_header(self):
+        error_headers = {"Retry-After": "42", "X-RateLimit-Reset": "later"}
+        http_error = urllib.error.HTTPError(
+            "https://azure.example/openai/deployments/gpt-4.1-mini/"
+            "chat/completions?api-version=2024-08-01-preview",
+            429,
+            "Too Many Requests",
+            error_headers,
+            io.BytesIO(b"rate limited"),
+        )
+        responses = [
+            http_error,
+            _FakeHTTPResponse(_completion_body('{"valid": true}')),
+        ]
         with (
             patch.dict(
                 os.environ,
-                {"GH_MODELS_TOKEN": "", "GITHUB_TOKEN": "github-token"},
+                {
+                    "AZURE_OPENAI_KEY": "azure-key",
+                    "AZURE_OPENAI_ENDPOINT": "https://azure.example/",
+                },
             ),
-            patch(
-                "run_office.urllib.request.urlopen",
-                return_value=_FakeHTTPResponse(response_body),
-            ) as urlopen,
             patch("run_office.read_sop", return_value="Return valid JSON."),
+            patch("run_office.urllib.request.urlopen", side_effect=responses),
+            patch("run_office.time.sleep") as sleep,
         ):
-            run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+            result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
 
-        request = urlopen.call_args.args[0]
-        self.assertEqual(request.get_header("Authorization"), "Bearer github-token")
+        self.assertEqual(result, {"valid": True})
+        sleep.assert_called_once_with(42.0)
+
+    def test_http_429_defaults_to_25_second_retry(self):
+        http_error = urllib.error.HTTPError(
+            "https://azure.example/openai/deployments/gpt-4.1-mini/"
+            "chat/completions?api-version=2024-08-01-preview",
+            429,
+            "Too Many Requests",
+            {},
+            io.BytesIO(b"rate limited"),
+        )
+        responses = [
+            http_error,
+            _FakeHTTPResponse(_completion_body('{"valid": true}')),
+        ]
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "AZURE_OPENAI_KEY": "azure-key",
+                    "AZURE_OPENAI_ENDPOINT": "https://azure.example",
+                },
+            ),
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+            patch("run_office.urllib.request.urlopen", side_effect=responses),
+            patch("run_office.time.sleep") as sleep,
+        ):
+            result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+
+        self.assertEqual(result, {"valid": True})
+        sleep.assert_called_once_with(25)
 
     def test_token_source_log_shows_name_and_length_without_secret(self):
         output = StringIO()
@@ -230,17 +327,15 @@ class SceneTimingTests(unittest.TestCase):
             patch.dict(
                 os.environ,
                 {
-                    "GH_MODELS_TOKEN": "models-token-secret",
-                    "GITHUB_TOKEN": "fallback-secret",
+                    "AZURE_OPENAI_KEY": "azure-key-secret",
                 },
             ),
             redirect_stdout(output),
         ):
             log_token_source()
 
-        self.assertIn("Token source: GH_MODELS_TOKEN, length: 19", output.getvalue())
-        self.assertNotIn("models-token-secret", output.getvalue())
-        self.assertNotIn("fallback-secret", output.getvalue())
+        self.assertIn("Azure OpenAI key source: AZURE_OPENAI_KEY, length: 16", output.getvalue())
+        self.assertNotIn("azure-key-secret", output.getvalue())
 
 class SsmlFormattingTests(unittest.TestCase):
     def test_escapes_text_and_adds_breaths_after_sentence_endings(self):

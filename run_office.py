@@ -12,50 +12,60 @@ import tempfile
 import sys
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from xml.sax.saxutils import escape
 import azure.cognitiveservices.speech as speechsdk
 from mutagen.mp3 import MP3
 
 # API keys are loaded from process environment or the ignored root .env file.
 
-GITHUB_MODELS_URL = "https://models.github.ai/inference/chat/completions"
+AZURE_OPENAI_DEPLOYMENT = "gpt-4.1-mini"
+AZURE_OPENAI_API_VERSION = "2024-08-01-preview"
 RETRYABLE_STATUS_CODES = {408, 409, 429, 500, 502, 503, 504}
+EMPLOYEE_REQUEST_INTERVAL_SECONDS = 7
+DEFAULT_RATE_LIMIT_WAIT_SECONDS = 25
+_employee_calls_started = 0
 
 
 def _get_api_credentials():
-    api_key = os.environ.get("GH_MODELS_TOKEN")
+    api_key = os.environ.get("AZURE_OPENAI_KEY")
     if api_key:
-        return api_key, "GH_MODELS_TOKEN"
-    api_key = os.environ.get("GITHUB_TOKEN")
-    if api_key:
-        return api_key, "GITHUB_TOKEN"
+        return api_key, "AZURE_OPENAI_KEY"
     return None, None
 
 
 def _get_api_key():
     api_key, _ = _get_api_credentials()
     if not api_key:
-        raise RuntimeError(
-            "GH_MODELS_TOKEN or GITHUB_TOKEN is not configured. "
-            "Set one in the process environment or .env."
-        )
+        raise RuntimeError("AZURE_OPENAI_KEY is not configured.")
     return api_key
 
 
 def log_token_source():
     api_key, source = _get_api_credentials()
-    print(f"Token source: {source or 'NONE'}, length: {len(api_key or '')}")
+    print(f"Azure OpenAI key source: {source or 'NONE'}, length: {len(api_key or '')}")
 
 
-MODEL_JSON_ID = "openai/gpt-4o-mini"
-MODEL_CODE_ID = "openai/gpt-4o"
 FPS = 60
 
 
-def _model_for_employee(sop_file):
-    if sop_file in {"07_reza_coder.md", "08_bima_qc.md"}:
-        return MODEL_CODE_ID
-    return MODEL_JSON_ID
+def _azure_openai_url():
+    endpoint = os.environ.get("AZURE_OPENAI_ENDPOINT")
+    if not endpoint:
+        raise RuntimeError("AZURE_OPENAI_ENDPOINT is not configured.")
+    endpoint = endpoint.rstrip("/")
+    return (
+        f"{endpoint}/openai/deployments/{AZURE_OPENAI_DEPLOYMENT}/chat/completions"
+        f"?api-version={AZURE_OPENAI_API_VERSION}"
+    )
+
+
+def _wait_between_employee_calls():
+    global _employee_calls_started
+    if _employee_calls_started:
+        time.sleep(EMPLOYEE_REQUEST_INTERVAL_SECONDS)
+    _employee_calls_started += 1
 
 # Konfigurasi voiceover Azure AI Speech.
 TTS_VOICE = "en-US-BrianMultilingualNeural"
@@ -191,23 +201,37 @@ def _log_http_failure(name, status_code, response_headers, raw_body):
     print(f"Raw response body:\n{raw_body}")
 
 
-def _request_completion_with_retries(name, model, request_options, expect_json):
+def _retry_after_seconds(response_headers):
+    retry_after = response_headers.get("Retry-After") if response_headers else None
+    if retry_after is None:
+        return DEFAULT_RATE_LIMIT_WAIT_SECONDS
+    try:
+        return max(0, float(retry_after))
+    except (TypeError, ValueError):
+        try:
+            retry_at = parsedate_to_datetime(str(retry_after))
+        except (TypeError, ValueError, OverflowError):
+            return DEFAULT_RATE_LIMIT_WAIT_SECONDS
+        if retry_at.tzinfo is None:
+            retry_at = retry_at.replace(tzinfo=timezone.utc)
+        return max(0, (retry_at - datetime.now(timezone.utc)).total_seconds())
+
+
+def _request_completion_with_retries(name, request_options, expect_json):
     token = _get_api_key()
-    payload = {"model": model, **request_options}
+    request_url = _azure_openai_url()
+    payload = dict(request_options)
     request_body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request_headers = {
-        "Authorization": f"Bearer {token}",
+        "api-key": token,
         "Content-Type": "application/json",
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "XentraProject/1.0",
     }
 
     for attempt in range(1, 4):
-        print(f"Target URL: {GITHUB_MODELS_URL}")
-        print(f"Model: {model}")
+        print(f"Target URL: {request_url}")
+        print(f"Model: {AZURE_OPENAI_DEPLOYMENT}")
         request = urllib.request.Request(
-            GITHUB_MODELS_URL,
+            request_url,
             data=request_body,
             headers=request_headers,
             method="POST",
@@ -225,11 +249,11 @@ def _request_completion_with_retries(name, model, request_options, expect_json):
         except (urllib.error.URLError, TimeoutError) as err:
             if attempt == 3:
                 raise RuntimeError(
-                    f"{name} request to {GITHUB_MODELS_URL} failed: {err}"
+                    f"{name} request to {request_url} failed: {err}"
                 ) from err
             wait_sec = attempt * 5
             print(
-                f"[⚠️] GitHub Models connection failed; retrying in {wait_sec}s."
+                f"[⚠️] Azure OpenAI connection failed; retrying in {wait_sec}s."
             )
             time.sleep(wait_sec)
             continue
@@ -239,12 +263,16 @@ def _request_completion_with_retries(name, model, request_options, expect_json):
             _log_http_failure(name, status_code, response_headers, raw_body_text)
             if status_code not in RETRYABLE_STATUS_CODES or attempt == 3:
                 raise RuntimeError(
-                    f"{name} request to {GITHUB_MODELS_URL} "
+                    f"{name} request to {request_url} "
                     f"failed with HTTP {status_code}."
                 )
-            wait_sec = attempt * 5
+            wait_sec = (
+                _retry_after_seconds(response_headers)
+                if status_code == 429
+                else attempt * 5
+            )
             print(
-                f"[⚠️] GitHub Models returned HTTP {status_code}; "
+                f"[⚠️] Azure OpenAI returned HTTP {status_code}; "
                 f"retrying in {wait_sec}s."
             )
             time.sleep(wait_sec)
@@ -277,6 +305,7 @@ def _request_completion_with_retries(name, model, request_options, expect_json):
 
 
 def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None):
+    _wait_between_employee_calls()
     print(f"\n[⏳] {name} sedang bekerja...")
     sop = read_sop(sop_file)
 
@@ -303,10 +332,8 @@ def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None
     if expect_json:
         request_options["response_format"] = {"type": "json_object"}
 
-    model = _model_for_employee(sop_file)
     result_text, data = _request_completion_with_retries(
         name,
-        model,
         request_options,
         expect_json,
     )

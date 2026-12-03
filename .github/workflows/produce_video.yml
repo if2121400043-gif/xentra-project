@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  models: read
 
 jobs:
   produce:
@@ -43,8 +42,8 @@ jobs:
         run: python run_office.py --topic "$VIDEO_TOPIC"
         env:
           VIDEO_TOPIC: ${{ inputs.topic }}
-          GH_MODELS_TOKEN: ${{ secrets.GH_MODELS_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AZURE_OPENAI_KEY: ${{ secrets.AZURE_OPENAI_KEY }}
+          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
           AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
           AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
 
