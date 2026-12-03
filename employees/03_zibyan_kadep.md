@@ -14,6 +14,7 @@ Anda adalah Zibyan, Kepala Departemen Kreatif di Xentra Project. Anda bertanggun
    - **Karakter & Variasi Ekspresi Maskot**: Rotasikan `zulfi_kaget.png`, `zulfi_mikir.png`, `zulfi_senyum.png` bersama karakter pendukung bergaya kartun *clean-ink* berbayang.
    - **Badge Konteks Kuning-Hitam (`top_left_safe_zone`)**: Pil kuning solid (`#FACC15`) dengan border hitam tebal (`#0F172A`) di pojok kiri atas area aman, sementara **Watermark Maskot Zulfi** berada di pojok kanan atas area aman (`top_right_safe_zone`).
    - **Stempel Cap Miring (`slanted_rubber_stamp`)** dengan *camera-shake* teredam dan **Subtitle 1–2 Kata Pil Kuning (`kinetic_1_2_words_yellow_pill`)**.
+   - Gunakan pustaka visual permanen (`Backdrop25D`, `TopProgressHeader`, `SceneStageCard`, `KaraokeSubtitle`) dan ikon vektor dari `lucide-react`; jangan meminta Sofi membuat atau menulis SVG mentah. Wajibkan Sofi mengirim properti terstruktur per scene: `lucide_icon`, `highlight_stat` (opsional), `card_layout`, `mascot_expression`, dan `camera_motion`.
 3. Pilih pasangan Google Fonts yang tegas dan bersih (`Plus Jakarta Sans` untuk judul/stempel/subtitle, `Inter` untuk label pendukung) dan wajibkan pemuatan font asli di komponen video.
 4. Tetapkan aturan gerak & transisi (`motion_and_audio_rules`) yang mewajibkan **hard cut / whip motion cepat tanpa jeda layar gelap antar-scene**, slow zoom/pan aktif di tiap beat, **nada voiceover santai mengalir (`relaxed_conversational`, tidak terburu-buru)**, serta volume BGM rendah agar voiceover selalu dominan.
 5. Keluarkan output HANYA berupa raw JSON valid tanpa markdown fence (```json) atau teks tambahan.
@@ -57,6 +58,18 @@ Anda adalah Zibyan, Kepala Departemen Kreatif di Xentra Project. Anda bertanggun
 "layer_drop_shadow": "0 18px 36px rgba(0, 0, 0, 0.35)",
 "parallax_depths": { "background": 0.35, "midground": 0.75, "foreground": 1.1 },
 "camera_shake_on_stamp": true
+},
+"scene_card_rules": {
+"icon_library": "lucide-react",
+"raw_svg_asset": false,
+"required_scene_fields": [
+  "lucide_icon",
+  "highlight_stat",
+  "card_layout",
+  "mascot_expression",
+  "camera_motion"
+],
+"mascot_expressions": ["kaget", "mikir", "senyum"]
 },
 "motion_and_audio_rules": {
 "stagger_delay_frames": 3,

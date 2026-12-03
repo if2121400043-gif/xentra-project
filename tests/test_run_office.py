@@ -20,6 +20,7 @@ from run_office import (
     _rate_limit_wait_seconds,
     _sanitize_remotion_tsx,
     _sanitize_remotion_spring_fps,
+    _validate_remotion_visual_engine,
     _sanitize_missing_local_json_imports,
     _sanitize_workspace_public_asset_references,
     _sync_remotion_json_assets,
@@ -779,6 +780,30 @@ const render = (): JSX.Element => null;
         self.assertIn(": React.ReactElement", sanitized)
         self.assertNotIn(": JSX.Element", sanitized)
 
+    def test_visual_engine_validator_requires_permanent_components_and_clean_scene_text(self):
+        source = """import { Backdrop25D } from './components/Backdrop25D';
+import { TopProgressHeader } from './components/TopProgressHeader';
+import { SceneStageCard } from './components/SceneStageCard';
+import { KaraokeSubtitle } from './components/KaraokeSubtitle';
+const Visual = () => (
+  <>
+    <Backdrop25D />
+    <TopProgressHeader />
+    <SceneStageCard />
+    <KaraokeSubtitle />
+  </>
+);
+"""
+
+        _validate_remotion_visual_engine(source)
+
+        with self.assertRaisesRegex(RuntimeError, "must import and render"):
+            _validate_remotion_visual_engine(
+                source.replace("<SceneStageCard />", "<div />")
+            )
+        with self.assertRaisesRegex(RuntimeError, "raw storyboard description"):
+            _validate_remotion_visual_engine(source + "// visual_direction\n")
+
     def test_remotion_sanitizer_normalizes_interpolate_and_dynamic_data_types(self):
         source = """const value = interpolate(frame, [0, 1], [1, 2], {
   extrapolate: "clamp",
@@ -982,10 +1007,12 @@ import { tone as paletteTone } from './not-created-2.json';
             ) as run,
             patch("run_office._sanitize_workspace_public_asset_references"),
             patch("run_office._sync_remotion_json_assets") as sync_json_assets,
+            patch("run_office._validate_remotion_visual_engine") as validate_visual,
         ):
             _typecheck_remotion_project()
 
         sync_json_assets.assert_called_once()
+        validate_visual.assert_called_once_with("const MainVideo = () => null;")
         run.assert_called_once_with(
             "npx tsc --noEmit",
             cwd=REMOTION_DIR,
@@ -1013,6 +1040,7 @@ import { tone as paletteTone } from './not-created-2.json';
             patch("run_office.os.path.isfile", return_value=False),
             patch("run_office._sanitize_workspace_public_asset_references"),
             patch("run_office._sync_remotion_json_assets"),
+            patch("run_office._validate_remotion_visual_engine"),
             patch(
                 "run_office.subprocess.run",
                 side_effect=verify_sanitized_source,
@@ -1038,6 +1066,7 @@ import { tone as paletteTone } from './not-created-2.json';
             patch("builtins.open", source_file),
             patch("run_office._sanitize_workspace_public_asset_references"),
             patch("run_office._sync_remotion_json_assets"),
+            patch("run_office._validate_remotion_visual_engine"),
             patch("run_office.subprocess.run", side_effect=compiler_results) as run,
             patch(
                 "run_office.run_employee",
@@ -1052,7 +1081,8 @@ import { tone as paletteTone } from './not-created-2.json';
         prompt = bima.call_args.args[2]
         self.assertIn("error TS2322", prompt)
         self.assertIn("const OldMainVideo", prompt)
-        self.assertIn("jangan mengimpor file lokal", prompt)
+        self.assertIn("SceneStageCard", prompt)
+        self.assertIn("Pertahankan dan gunakan import permanen", prompt)
         self.assertIn("Composition.tsx", prompt)
         self.assertIn("components/ZulfiMascot.tsx", prompt)
         self.assertIn("'kaget' | 'mikir' | 'senyum'", prompt)
@@ -1073,6 +1103,7 @@ import { tone as paletteTone } from './not-created-2.json';
             patch("builtins.open", source_file),
             patch("run_office._sanitize_workspace_public_asset_references"),
             patch("run_office._sync_remotion_json_assets"),
+            patch("run_office._validate_remotion_visual_engine"),
             patch(
                 "run_office.subprocess.run",
                 side_effect=[failure, failure, failure],

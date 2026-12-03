@@ -1612,6 +1612,50 @@ def _sanitize_remotion_tsx(tsx_code):
     return _sanitize_remotion_spring_fps(tsx_code)
 
 
+def _validate_remotion_visual_engine(tsx_code):
+    required_components = {
+        "Backdrop25D": "./components/Backdrop25D",
+        "TopProgressHeader": "./components/TopProgressHeader",
+        "SceneStageCard": "./components/SceneStageCard",
+        "KaraokeSubtitle": "./components/KaraokeSubtitle",
+    }
+    import_pattern = re.compile(
+        r"""import\s*\{(?P<names>[^}]+)\}\s*from\s*"""
+        r"""(?P<quote>['"])(?P<path>[^'"]+)(?P=quote)""",
+        re.DOTALL,
+    )
+    imports = list(import_pattern.finditer(tsx_code))
+
+    for component, module_path in required_components.items():
+        imported = any(
+            match.group("path") == module_path
+            and re.search(
+                rf"\b{re.escape(component)}\b",
+                match.group("names"),
+            )
+            for match in imports
+        )
+        used = re.search(rf"<{re.escape(component)}(?:\s|/|>)", tsx_code)
+        if not imported or not used:
+            raise RuntimeError(
+                f"MainVideo.tsx must import and render {component} from "
+                f"{module_path}."
+            )
+
+    forbidden_visual_text = re.search(
+        r"\b(?:layer_composition|midground_layer|visual_direction)\b"
+        r"|kedalaman\s*0\.75x",
+        tsx_code,
+        re.IGNORECASE,
+    )
+    if forbidden_visual_text:
+        raise RuntimeError(
+            "MainVideo.tsx contains raw storyboard description text "
+            f"{forbidden_visual_text.group(0)!r}; render structured visual "
+            "properties instead."
+        )
+
+
 def _sanitize_remotion_tsx_file(tsx_path):
     with open(tsx_path, "r", encoding="utf-8") as source_file:
         source = source_file.read()
@@ -1628,7 +1672,8 @@ def _typecheck_remotion_project():
     _sanitize_workspace_public_asset_references()
     _sync_remotion_json_assets()
     for repair_attempt in range(MAX_TSC_REPAIR_ATTEMPTS + 1):
-        _sanitize_remotion_tsx_file(target_tsx)
+        sanitized_tsx = _sanitize_remotion_tsx_file(target_tsx)
+        _validate_remotion_visual_engine(sanitized_tsx)
         result = subprocess.run(
             "npx tsc --noEmit",
             cwd=REMOTION_DIR,
@@ -1670,10 +1715,15 @@ def _typecheck_remotion_project():
             "Bima (QC & Render)",
             "08_bima_qc.md",
             "Perbaiki MainVideo.tsx agar lolos `npx tsc --noEmit`. "
-            "Ikuti kontrak props yang tercantum di SOP. Semua komponen "
-            "visual wajib didefinisikan mandiri di MainVideo.tsx; jangan "
-            "mengimpor file lokal dari `./components/` atau `./hooks/`, dan "
-            "jangan mengarang modul lokal. Hindari `: JSX.Element`; gunakan "
+            "Ikuti kontrak props yang tercantum di SOP. Pertahankan dan "
+            "gunakan import permanen `Backdrop25D`, `TopProgressHeader`, "
+            "`SceneStageCard`, dan `KaraokeSubtitle` dari `./components/`; "
+            "jangan hapus, ganti dengan teks mentah, atau mengarang modul "
+            "lain. Jangan render field deskripsi Sofi seperti "
+            "`layer_composition`, `visual_direction`, `midground_layer`, "
+            "`background_layer`, `foreground_layer`, atau `kedalaman 0.75x`; "
+            "gunakan hanya properti visual terstruktur. Hindari "
+            "`: JSX.Element`; gunakan "
             "`React.ReactElement` atau inferensi. Normalisasikan "
             "`mascot_overlay.expression_context` ke union "
             "`'kaget' | 'mikir' | 'senyum'`. Pada `interpolate()`, gunakan "
@@ -1981,7 +2031,7 @@ def start_production(topic):
     )
 
     # ══════════════════════════════════════════════════════
-    # STEP 5 ➜ Sofi (Storyboard 2.5D Berlapis & SVG)
+    # STEP 5 ➜ Sofi (Storyboard 2.5D Terstruktur)
     #   Input: 03_concept.json (design_system), 02_research.json, 04_script.json, aset maskot & sfx
     # ══════════════════════════════════════════════════════
     sofi_out = run_employee(
@@ -2015,7 +2065,34 @@ def start_production(topic):
     reza_code = run_employee(
         "Reza (Motion Coder 2.5D)", 
         "07_reza_coder.md", 
-        f"Design System 2.5D:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\nScript & Word Timings (tersimpan di workspace/04_script.json):\n{json.dumps(hafidatus_out, ensure_ascii=False)}\n\nScenes Blueprint Berlapis:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\nSound Design Dimas:\n{json.dumps(dimas_out, ensure_ascii=False)}\n\nCatatan Aset Audio & Maskot: Semua file audio per scene sudah tersedia di remotion_project/public/audio/, SFX tersedia di remotion_project/public/sfx/ ({', '.join(available_sfx)}), dan aset maskot Zulfi tersedia di remotion_project/public/mascot/ ({', '.join(available_mascot)}). Komponen maskot siap pakai tersedia di './components/ZulfiMascot' (ZulfiWatermark, ZulfiIntroScene). Terapkan parallax CSS 2.5D (perspective, translate, scale), slow zoom/pan, camera-shake ringan pada stempel poin penting, tanpa Three.js/WebGL agar aman untuk RAM 6GB. Data visual/storyboard/sound design boleh di-embed atau diimpor dari `../../workspace/03_concept.json`, `../../workspace/05_storyboard.json`, dan `../../workspace/06_sound_design.json`; script dari `../../workspace/04_script.json`. Jika memilih JSON lokal di `src/`, gunakan hanya `./designSystem.json`, `./scenesBlueprint.json`, atau `./soundDesign.json` yang sudah disiapkan pipeline. Jangan mengarang `require('./*.json')` atau import JSON lokal lain yang tidak ada.",
+        (
+            f"Design System 2.5D:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\n"
+            f"Script & Word Timings (tersimpan di workspace/04_script.json):\n"
+            f"{json.dumps(hafidatus_out, ensure_ascii=False)}\n\n"
+            f"Scenes Blueprint Terstruktur:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\n"
+            f"Sound Design Dimas:\n{json.dumps(dimas_out, ensure_ascii=False)}\n\n"
+            f"Aset audio per scene: remotion_project/public/audio/. "
+            f"SFX: {', '.join(available_sfx)}. "
+            f"Maskot: {', '.join(available_mascot)}.\n"
+            "Wajib impor dan gunakan komponen permanen `Backdrop25D`, "
+            "`TopProgressHeader`, `SceneStageCard`, dan `KaraokeSubtitle` "
+            "dari `./components/`. Render data scene terstruktur melalui "
+            "`lucide_icon`, `highlight_stat`, `card_layout`, "
+            "`mascot_expression`, dan `camera_motion`; jangan menulis SVG "
+            "mentah. Audio voiceover harus satu kali memakai "
+            "`<Audio src={staticFile('voiceover.mp3')} />`.\n"
+            "Dilarang merender `layer_composition`, `visual_direction`, "
+            "`background_layer`, `midground_layer`, `foreground_layer`, "
+            "atau teks `kedalaman 0.75x`; pakai hanya properti visual "
+            "terstruktur. Terapkan parallax CSS 2.5D, zoom/pan halus, "
+            "camera-shake ringan pada stempel, dan hindari Three.js/WebGL. "
+            "Data boleh di-embed atau diimpor dari `../../workspace/03_concept.json`, "
+            "`../../workspace/05_storyboard.json`, "
+            "`../../workspace/06_sound_design.json`; script dari "
+            "`../../workspace/04_script.json`. Jika memakai JSON lokal di "
+            "`src/`, gunakan hanya `./designSystem.json`, "
+            "`./scenesBlueprint.json`, atau `./soundDesign.json`."
+        ),
         expect_json=False
     )
     save_workspace("07_draft_MainVideo.tsx", reza_code)
