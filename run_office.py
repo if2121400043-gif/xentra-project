@@ -10,19 +10,30 @@ import base64
 import subprocess
 import tempfile
 import sys
+import urllib.error
+import urllib.request
 from xml.sax.saxutils import escape
 import azure.cognitiveservices.speech as speechsdk
 from mutagen.mp3 import MP3
-from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 
 # API keys are loaded from process environment or the ignored root .env file.
 
-_client = None
-GITHUB_MODELS_BASE_URL = "https://models.github.ai/inference"
+GITHUB_MODELS_URL = "https://models.github.ai/inference/chat/completions"
+RETRYABLE_STATUS_CODES = {408, 409, 429, 500, 502, 503, 504}
+
+
+def _get_api_credentials():
+    api_key = os.environ.get("GH_MODELS_TOKEN")
+    if api_key:
+        return api_key, "GH_MODELS_TOKEN"
+    api_key = os.environ.get("GITHUB_TOKEN")
+    if api_key:
+        return api_key, "GITHUB_TOKEN"
+    return None, None
 
 
 def _get_api_key():
-    api_key = os.environ.get("GH_MODELS_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    api_key, _ = _get_api_credentials()
     if not api_key:
         raise RuntimeError(
             "GH_MODELS_TOKEN or GITHUB_TOKEN is not configured. "
@@ -30,15 +41,10 @@ def _get_api_key():
         )
     return api_key
 
-def get_client():
-    """Lazily initialize GitHub Models client only when LLM calls are needed."""
-    global _client
-    if _client is None:
-        _client = OpenAI(
-            base_url=GITHUB_MODELS_BASE_URL,
-            api_key=_get_api_key(),
-        )
-    return _client
+
+def log_token_source():
+    api_key, source = _get_api_credentials()
+    print(f"Token source: {source or 'NONE'}, length: {len(api_key or '')}")
 
 
 MODEL_JSON_ID = "openai/gpt-4o-mini"
@@ -179,73 +185,89 @@ def clean_json_response(text):
     return text.strip()
 
 
-def _request_completion_with_retries(client, name, model, request_options, expect_json):
+def _log_http_failure(name, status_code, response_headers, raw_body):
+    print(f"[❌] {name} received HTTP status: {status_code}")
+    print(f"Response headers:\n{response_headers}")
+    print(f"Raw response body:\n{raw_body}")
+
+
+def _request_completion_with_retries(name, model, request_options, expect_json):
+    api_key = _get_api_key()
+    payload = {"model": model, **request_options}
+    request_body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    request_headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
     for attempt in range(1, 4):
-        request_url = f"{str(client.base_url).rstrip('/')}/chat/completions"
-        status_code = None
-        result_text = None
+        request = urllib.request.Request(
+            GITHUB_MODELS_URL,
+            data=request_body,
+            headers=request_headers,
+            method="POST",
+        )
         try:
-            if expect_json:
-                raw_response = client.chat.completions.with_raw_response.create(
-                    model=model,
-                    **request_options,
-                )
-                status_code = raw_response.status_code
-                response = raw_response.parse()
-            else:
-                response = client.chat.completions.create(
-                    model=model,
-                    **request_options,
-                )
-            result_text = (
-                response
-                if isinstance(response, str)
-                else response.choices[0].message.content
-            )
-            if not isinstance(result_text, str):
-                if expect_json:
-                    raise json.JSONDecodeError(
-                        "Expected a text JSON response", "", 0
-                    )
-                raise RuntimeError(f"{name} returned an empty or non-text response.")
-            if expect_json:
-                return result_text, json.loads(clean_json_response(result_text))
-            if not result_text.strip():
-                raise RuntimeError(f"{name} returned an empty or non-text response.")
-            return result_text, None
-        except json.JSONDecodeError as err:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                status_code = response.getcode()
+                response_headers = response.headers
+                raw_body = response.read()
+        except urllib.error.HTTPError as err:
+            status_code = err.code
+            response_headers = err.headers
+            raw_body = err.read()
+            err.close()
+        except (urllib.error.URLError, TimeoutError) as err:
             if attempt == 3:
-                raw_response_text = result_text if result_text is not None else err.doc
-                print(
-                    f"[❌] {name} returned invalid JSON. "
-                    f"Raw response:\n{raw_response_text}"
-                )
-                print(
-                    f"[❌] Request URL: {request_url} | "
-                    f"HTTP status: {status_code}"
-                )
-                raise
+                raise RuntimeError(
+                    f"{name} request to {GITHUB_MODELS_URL} failed: {err}"
+                ) from err
             wait_sec = attempt * 5
             print(
-                f"[⚠️] {name} returned invalid JSON; "
-                f"mencoba ulang dalam {wait_sec} detik."
+                f"[⚠️] GitHub Models connection failed; retrying in {wait_sec}s."
             )
             time.sleep(wait_sec)
-        except (APIConnectionError, APITimeoutError, APIStatusError) as err:
-            retryable = not isinstance(err, APIStatusError) or err.status_code in {
-                408, 409, 429, 500, 502, 503, 504
-            }
-            if not retryable or attempt == 3:
-                if isinstance(err, APIStatusError):
-                    print(
-                        f"[❌] Request URL: {request_url} | "
-                        f"HTTP status: {err.status_code}"
-                    )
+            continue
+
+        raw_body_text = raw_body.decode("utf-8", errors="replace")
+        if status_code != 200:
+            _log_http_failure(name, status_code, response_headers, raw_body_text)
+            if status_code not in RETRYABLE_STATUS_CODES or attempt == 3:
+                raise RuntimeError(
+                    f"{name} request to {GITHUB_MODELS_URL} "
+                    f"failed with HTTP {status_code}."
+                )
+            wait_sec = attempt * 5
+            print(
+                f"[⚠️] GitHub Models returned HTTP {status_code}; "
+                f"retrying in {wait_sec}s."
+            )
+            time.sleep(wait_sec)
+            continue
+
+        try:
+            response_data = json.loads(raw_body_text)
+            result_text = response_data["choices"][0]["message"]["content"]
+            if not isinstance(result_text, str) or not result_text.strip():
+                raise ValueError("The completion response content is empty or non-text.")
+            if expect_json:
+                data = json.loads(clean_json_response(result_text))
+                return result_text, data
+            return result_text, None
+        except (json.JSONDecodeError, KeyError, IndexError, TypeError, ValueError) as err:
+            if attempt == 3:
+                _log_http_failure(
+                    name,
+                    status_code,
+                    response_headers,
+                    raw_body_text,
+                )
                 raise
             wait_sec = attempt * 5
             print(
-                f"[⚠️] GitHub Models sementara gagal; "
-                f"mencoba ulang dalam {wait_sec} detik."
+                f"[⚠️] {name} returned an invalid response; "
+                f"retrying in {wait_sec}s."
             )
             time.sleep(wait_sec)
 
@@ -267,7 +289,6 @@ def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None
                     },
                 })
 
-    client = get_client()
     request_options = {
         "messages": [
             {"role": "system", "content": sop},
@@ -280,7 +301,6 @@ def run_employee(name, sop_file, user_prompt, expect_json=True, image_paths=None
 
     model = _model_for_employee(sop_file)
     result_text, data = _request_completion_with_retries(
-        client,
         name,
         model,
         request_options,
@@ -817,6 +837,7 @@ def start_production(topic):
     print("==========================================")
 
 if __name__ == "__main__":
+    log_token_source()
     parser = argparse.ArgumentParser(description="Xentra Project 2.5D Video Production Pipeline")
     parser.add_argument("topic", nargs="?", help="Topik video pendek (posisional, opsional)")
     parser.add_argument("--topic", dest="topic_option", help="Topik video pendek")

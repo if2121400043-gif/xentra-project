@@ -1,34 +1,44 @@
 import json
+import io
 import os
+import urllib.error
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from run_office import (
     _escape_text_with_breath_breaks,
-    get_client,
     _model_for_employee,
     _scene_timing_from_boundaries,
+    log_token_source,
     run_employee,
 )
 
 
-def _make_client(create, status_code=200):
-    completions = SimpleNamespace(
-        create=create,
-        with_raw_response=SimpleNamespace(
-            create=lambda **kwargs: SimpleNamespace(
-                status_code=status_code,
-                parse=lambda: create(**kwargs),
-            )
-        ),
-    )
-    return SimpleNamespace(
-        base_url="https://models.github.ai/inference/",
-        chat=SimpleNamespace(completions=completions),
-    )
+class _FakeHTTPResponse:
+    def __init__(self, body, status=200, headers=None):
+        self.body = body.encode("utf-8") if isinstance(body, str) else body
+        self.status = status
+        self.headers = headers or {"Content-Type": "application/json"}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return False
+
+    def getcode(self):
+        return self.status
+
+    def read(self):
+        return self.body
+
+
+def _completion_body(content):
+    return json.dumps({
+        "choices": [{"message": {"content": content}}],
+    })
 
 
 class SceneTimingTests(unittest.TestCase):
@@ -71,40 +81,63 @@ class SceneTimingTests(unittest.TestCase):
         self.assertEqual(_model_for_employee("04_hafidatus_script.md"), "openai/gpt-4o-mini")
 
     def test_run_employee_uses_chat_completions_and_json_mode(self):
-        client = _make_client(
-            lambda **kwargs: SimpleNamespace(
-                choices=[
-                    SimpleNamespace(
-                        message=SimpleNamespace(content='{"valid": true}')
-                    )
-                ],
-                request=kwargs,
-            )
+        response_body = _completion_body('{"valid": true}')
+        with (
+            patch.dict(
+                os.environ,
+                {"GH_MODELS_TOKEN": "models-token", "GITHUB_TOKEN": "github-token"},
+            ),
+            patch(
+                "run_office.urllib.request.urlopen",
+                return_value=_FakeHTTPResponse(response_body),
+            ) as urlopen,
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+        ):
+            result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+
+        self.assertEqual(result, {"valid": True})
+        request = urlopen.call_args.args[0]
+        self.assertEqual(
+            request.full_url,
+            "https://models.github.ai/inference/chat/completions",
         )
+        headers = {key.lower(): value for key, value in request.header_items()}
+        self.assertEqual(headers["authorization"], "Bearer models-token")
+        self.assertEqual(headers["content-type"], "application/json")
+        self.assertEqual(headers["accept"], "application/json")
+        payload = json.loads(request.data)
+        self.assertEqual(payload["model"], "openai/gpt-4o-mini")
+        self.assertEqual(payload["response_format"], {"type": "json_object"})
+
+    def test_selects_larger_model_for_reza_and_bima_payloads(self):
         with (
-            patch("run_office.read_sop", return_value="Return valid JSON."),
-            patch("run_office.get_client", return_value=client),
+            patch.dict(os.environ, {"GH_MODELS_TOKEN": "models-token"}),
+            patch(
+                "run_office.urllib.request.urlopen",
+                return_value=_FakeHTTPResponse(_completion_body("export default {};")),
+            ) as urlopen,
+            patch("run_office.read_sop", return_value="Return code."),
         ):
-            result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+            run_employee(
+                "Reza",
+                "07_reza_coder.md",
+                "Create code.",
+                expect_json=False,
+            )
 
-        self.assertEqual(result, {"valid": True})
-
-    def test_run_employee_accepts_string_response(self):
-        client = _make_client(lambda **kwargs: '{"valid": true}')
-        with (
-            patch("run_office.read_sop", return_value="Return valid JSON."),
-            patch("run_office.get_client", return_value=client),
-        ):
-            result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
-
-        self.assertEqual(result, {"valid": True})
+        payload = json.loads(urlopen.call_args.args[0].data)
+        self.assertEqual(payload["model"], "openai/gpt-4o")
+        self.assertNotIn("response_format", payload)
 
     def test_run_employee_retries_invalid_json_response(self):
-        responses = iter(["OK", '{"valid": true}'])
-        client = _make_client(lambda **kwargs: next(responses))
+        responses = [
+            _FakeHTTPResponse(_completion_body("OK")),
+            _FakeHTTPResponse(_completion_body('{"valid": true}')),
+        ]
         with (
+            patch.dict(os.environ, {"GH_MODELS_TOKEN": "models-token"}),
             patch("run_office.read_sop", return_value="Return valid JSON."),
-            patch("run_office.get_client", return_value=client),
+            patch("run_office.urllib.request.urlopen", side_effect=responses),
             patch("run_office.time.sleep") as sleep,
         ):
             result = run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
@@ -113,74 +146,83 @@ class SceneTimingTests(unittest.TestCase):
         sleep.assert_called_once_with(5)
 
     def test_run_employee_logs_full_invalid_string_response(self):
-        server_error = "GitHub Models error: model temporarily unavailable"
-        client = _make_client(lambda **kwargs: server_error)
+        raw_body = _completion_body("OK")
+        headers = {"Content-Type": "text/plain", "X-Request-ID": "request-123"}
+        responses = [_FakeHTTPResponse(raw_body, headers=headers) for _ in range(3)]
         output = StringIO()
         with (
+            patch.dict(os.environ, {"GH_MODELS_TOKEN": "models-token"}),
             patch("run_office.read_sop", return_value="Return valid JSON."),
-            patch("run_office.get_client", return_value=client),
+            patch("run_office.urllib.request.urlopen", side_effect=responses),
             patch("run_office.time.sleep"),
             redirect_stdout(output),
             self.assertRaises(json.JSONDecodeError),
         ):
             run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
 
-        self.assertIn(server_error, output.getvalue())
-        self.assertIn(
-            "Request URL: https://models.github.ai/inference/chat/completions",
-            output.getvalue(),
-        )
         self.assertIn("HTTP status: 200", output.getvalue())
+        self.assertIn("'X-Request-ID': 'request-123'", output.getvalue())
+        self.assertIn(raw_body, output.getvalue())
 
-    def test_logs_status_when_raw_http_body_is_not_json(self):
-        client = _make_client(lambda **kwargs: "OK", status_code=200)
+    def test_logs_http_error_status_headers_and_raw_body(self):
+        raw_body = b"Unauthorized"
+        headers = {"X-Error-Code": "BadToken"}
+        http_error = urllib.error.HTTPError(
+            "https://models.github.ai/inference/chat/completions",
+            401,
+            "Unauthorized",
+            headers,
+            io.BytesIO(raw_body),
+        )
         output = StringIO()
         with (
+            patch.dict(os.environ, {"GH_MODELS_TOKEN": "models-token"}),
             patch("run_office.read_sop", return_value="Return valid JSON."),
-            patch("run_office.get_client", return_value=client),
-            patch("run_office.time.sleep"),
+            patch("run_office.urllib.request.urlopen", side_effect=http_error),
             redirect_stdout(output),
-            self.assertRaises(json.JSONDecodeError),
+            self.assertRaisesRegex(RuntimeError, "HTTP 401"),
         ):
             run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
 
-        self.assertIn(
-            "Request URL: https://models.github.ai/inference/chat/completions",
-            output.getvalue(),
-        )
-        self.assertIn("HTTP status: 200", output.getvalue())
+        self.assertIn("HTTP status: 401", output.getvalue())
+        self.assertIn("'X-Error-Code': 'BadToken'", output.getvalue())
+        self.assertIn("Unauthorized", output.getvalue())
 
-    def test_client_prefers_github_models_token(self):
+    def test_request_falls_back_to_github_token(self):
+        response_body = _completion_body('{"valid": true}')
+        with (
+            patch.dict(
+                os.environ,
+                {"GH_MODELS_TOKEN": "", "GITHUB_TOKEN": "github-token"},
+            ),
+            patch(
+                "run_office.urllib.request.urlopen",
+                return_value=_FakeHTTPResponse(response_body),
+            ) as urlopen,
+            patch("run_office.read_sop", return_value="Return valid JSON."),
+        ):
+            run_employee("Zulfi", "01_zulfi_cio.md", "Create a brief.")
+
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.get_header("Authorization"), "Bearer github-token")
+
+    def test_token_source_log_shows_name_and_length_without_secret(self):
+        output = StringIO()
         with (
             patch.dict(
                 os.environ,
                 {
-                    "GH_MODELS_TOKEN": "models-token",
-                    "GITHUB_TOKEN": "github-token",
+                    "GH_MODELS_TOKEN": "models-token-secret",
+                    "GITHUB_TOKEN": "fallback-secret",
                 },
             ),
-            patch("run_office._client", None),
-            patch("run_office.OpenAI") as openai_client,
+            redirect_stdout(output),
         ):
-            get_client()
+            log_token_source()
 
-        openai_client.assert_called_once_with(
-            base_url="https://models.github.ai/inference",
-            api_key="models-token",
-        )
-
-    def test_client_falls_back_to_github_token(self):
-        with (
-            patch.dict(os.environ, {"GH_MODELS_TOKEN": "", "GITHUB_TOKEN": "github-token"}),
-            patch("run_office._client", None),
-            patch("run_office.OpenAI") as openai_client,
-        ):
-            get_client()
-
-        openai_client.assert_called_once_with(
-            base_url="https://models.github.ai/inference",
-            api_key="github-token",
-        )
+        self.assertIn("Token source: GH_MODELS_TOKEN, length: 19", output.getvalue())
+        self.assertNotIn("models-token-secret", output.getvalue())
+        self.assertNotIn("fallback-secret", output.getvalue())
 
 class SsmlFormattingTests(unittest.TestCase):
     def test_escapes_text_and_adds_breaths_after_sentence_endings(self):
