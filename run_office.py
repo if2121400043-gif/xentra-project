@@ -752,11 +752,202 @@ def generate_scene_voiceovers(
     )
     return script_data
 
+def _skip_typescript_trivia(source, position):
+    while position < len(source):
+        if source[position].isspace():
+            position += 1
+        elif source.startswith("//", position):
+            newline = source.find("\n", position + 2)
+            position = len(source) if newline == -1 else newline + 1
+        elif source.startswith("/*", position):
+            comment_end = source.find("*/", position + 2)
+            if comment_end == -1:
+                raise ValueError("Unterminated comment in generated TypeScript.")
+            position = comment_end + 2
+        else:
+            break
+    return position
+
+
+def _split_typescript_delimited_content(source, opening_position):
+    closing_for = {"{": "}", "(": ")", "[": "]"}
+    opening = source[opening_position]
+    if opening not in closing_for:
+        raise ValueError("Expected a TypeScript delimiter.")
+
+    stack = [closing_for[opening]]
+    segment_start = opening_position + 1
+    segments = []
+    quote = None
+    escaped = False
+    position = opening_position + 1
+
+    while position < len(source):
+        char = source[position]
+        following = source[position + 1] if position + 1 < len(source) else ""
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+        elif char in ("'", '"', "`"):
+            quote = char
+        elif char == "/" and following == "/":
+            newline = source.find("\n", position + 2)
+            position = len(source) if newline == -1 else newline
+        elif char == "/" and following == "*":
+            comment_end = source.find("*/", position + 2)
+            if comment_end == -1:
+                raise ValueError("Unterminated comment in generated TypeScript.")
+            position = comment_end + 1
+        elif char in closing_for:
+            stack.append(closing_for[char])
+        elif char == stack[-1]:
+            stack.pop()
+            if not stack:
+                segments.append((segment_start, position))
+                return position, segments
+        elif char == "," and len(stack) == 1:
+            segments.append((segment_start, position))
+            segment_start = position + 1
+        position += 1
+
+    raise ValueError("Unbalanced delimiters in generated TypeScript.")
+
+
+def _is_fps_property(source):
+    position = _skip_typescript_trivia(source, 0)
+    key = re.match(r"""(?:fps\b|"fps"|'fps')""", source[position:])
+    if not key:
+        return False
+    after_key = _skip_typescript_trivia(source, position + key.end())
+    return after_key == len(source) or source[after_key] == ":"
+
+
+def _find_spring_call_positions(source):
+    positions = []
+    quote = None
+    escaped = False
+    position = 0
+    while position < len(source):
+        char = source[position]
+        following = source[position + 1] if position + 1 < len(source) else ""
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+        elif char in ("'", '"', "`"):
+            quote = char
+        elif char == "/" and following == "/":
+            newline = source.find("\n", position + 2)
+            position = len(source) if newline == -1 else newline
+        elif char == "/" and following == "*":
+            comment_end = source.find("*/", position + 2)
+            if comment_end == -1:
+                raise ValueError("Unterminated comment in generated TypeScript.")
+            position = comment_end + 1
+        elif source.startswith("spring", position):
+            previous_is_identifier = (
+                position > 0
+                and (source[position - 1].isalnum() or source[position - 1] in "_$")
+            )
+            after_name = position + len("spring")
+            next_is_identifier = (
+                after_name < len(source)
+                and (source[after_name].isalnum() or source[after_name] in "_$")
+            )
+            call_position = _skip_typescript_trivia(source, after_name)
+            if (
+                not previous_is_identifier
+                and not next_is_identifier
+                and call_position < len(source)
+                and source[call_position] == "("
+            ):
+                positions.append(call_position)
+            position = after_name
+        position += 1
+    return positions
+
+
+def _sanitize_remotion_spring_fps(tsx_code):
+    for call_position in reversed(_find_spring_call_positions(tsx_code)):
+        argument_position = _skip_typescript_trivia(tsx_code, call_position + 1)
+        if argument_position >= len(tsx_code):
+            raise ValueError("spring() call is missing its options.")
+
+        if tsx_code[argument_position] == "{":
+            object_end, properties = _split_typescript_delimited_content(
+                tsx_code,
+                argument_position,
+            )
+            sanitized_properties = []
+            fps_added = False
+            for start, end in properties:
+                property_text = tsx_code[start:end].strip()
+                if not property_text:
+                    continue
+                if _is_fps_property(property_text):
+                    if not fps_added:
+                        sanitized_properties.append("fps: 60")
+                        fps_added = True
+                else:
+                    sanitized_properties.append(property_text)
+            if not fps_added:
+                sanitized_properties.append("fps: 60")
+            sanitized_object = "{ " + ", ".join(sanitized_properties) + " }"
+            tsx_code = (
+                tsx_code[:argument_position]
+                + sanitized_object
+                + tsx_code[object_end + 1:]
+            )
+        else:
+            call_end, arguments = _split_typescript_delimited_content(
+                tsx_code,
+                call_position,
+            )
+            nonempty_arguments = [
+                tsx_code[start:end].strip()
+                for start, end in arguments
+                if tsx_code[start:end].strip()
+            ]
+            if len(nonempty_arguments) != 1:
+                raise ValueError(
+                    "spring() options must be a single object or object-valued expression."
+                )
+            sanitized_object = (
+                "{ ...("
+                + nonempty_arguments[0]
+                + "), fps: 60 }"
+            )
+            tsx_code = (
+                tsx_code[:argument_position]
+                + sanitized_object
+                + tsx_code[call_end:]
+            )
+    return tsx_code
+
+
+def _typecheck_remotion_project():
+    print("\n[🔎] Memeriksa TypeScript Remotion sebelum render...")
+    subprocess.run(
+        "npx tsc --noEmit",
+        cwd=REMOTION_DIR,
+        shell=True,
+        check=True,
+    )
+
+
 def render_final_video(project_id):
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     output_filename = f"{project_id}.mp4"
     output_path = os.path.join(OUTPUT_DIR, output_filename)
     render_cmd = f'npx remotion render src/index.ts MainVideo "{output_path}" --codec=h264 --concurrency=1'
+    _typecheck_remotion_project()
     print(f"\n[🎬] Memulai proses rendering video ke: {output_path}")
     print("Mohon tunggu sebentar...")
     subprocess.run(render_cmd, cwd=REMOTION_DIR, shell=True, check=True)
@@ -1086,6 +1277,9 @@ def start_production(topic):
     # RENDER — Pasang kode final & jalankan Remotion CLI (--concurrency=1)
     # ══════════════════════════════════════════════════════
     target_tsx = os.path.join(REMOTION_DIR, "src", "MainVideo.tsx")
+    bima_out["clean_tsx_code"] = _sanitize_remotion_spring_fps(
+        bima_out["clean_tsx_code"]
+    )
     with open(target_tsx, "w", encoding="utf-8") as f:
         f.write(bima_out["clean_tsx_code"])
     print(f"\n[💾] Kode final MainVideo.tsx berhasil dipasang di proyek Remotion.")

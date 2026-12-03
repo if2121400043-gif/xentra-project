@@ -8,6 +8,7 @@ from io import StringIO
 from unittest.mock import Mock, patch
 
 from run_office import (
+    REMOTION_DIR,
     _build_hafidatus_revision_prompt,
     _compact_dimas_scenes,
     _compact_kevin_context,
@@ -15,10 +16,13 @@ from run_office import (
     _escape_text_with_breath_breaks,
     _generate_voiceover_with_revisions,
     _rate_limit_wait_seconds,
+    _sanitize_remotion_spring_fps,
     _scene_timing_from_boundaries,
     _synthesize_tts_file,
+    _typecheck_remotion_project,
     generate_scene_voiceovers,
     log_token_source,
+    render_final_video,
     run_employee,
 )
 
@@ -700,6 +704,58 @@ class SceneTimingTests(unittest.TestCase):
         self.assertNotIn("word_timings", json.dumps(tara_input))
         self.assertNotIn("unneeded_duplicate", json.dumps(kevin_context))
         self.assertNotIn("scenes", kevin_context)
+
+    def test_spring_fps_sanitizer_defines_fps_in_every_call(self):
+        source = """
+const Existing = () => spring({ frame, fps, config: { damping: 12 } });
+const Missing = () => spring({
+  frame: 0,
+  config: { stiffness: 100, note: 'fps, is text' },
+});
+const Assigned = () => spring({ frame: 1, fps: maybeUndefined });
+const FromVariable = () => spring(options);
+const ignored = 'spring({fps,})';
+// spring({ fps, })
+"""
+
+        sanitized = _sanitize_remotion_spring_fps(source)
+
+        self.assertIn("spring({ frame, fps: 60, config:", sanitized)
+        self.assertIn("spring({ frame: 0, config:", sanitized)
+        self.assertIn("fps: 60 })", sanitized)
+        self.assertIn("spring({ ...(options), fps: 60 })", sanitized)
+        self.assertIn("const ignored = 'spring({fps,})';", sanitized)
+        self.assertIn("// spring({ fps, })", sanitized)
+        self.assertNotIn("fps: maybeUndefined", sanitized)
+
+    def test_remotion_typecheck_runs_before_render_command(self):
+        with patch("run_office.subprocess.run") as run:
+            _typecheck_remotion_project()
+
+        run.assert_called_once_with(
+            "npx tsc --noEmit",
+            cwd=REMOTION_DIR,
+            shell=True,
+            check=True,
+        )
+
+    def test_remotion_render_typechecks_before_rendering(self):
+        order = []
+        with (
+            patch("run_office.os.makedirs"),
+            patch(
+                "run_office._typecheck_remotion_project",
+                side_effect=lambda: order.append("typecheck"),
+            ),
+            patch(
+                "run_office.subprocess.run",
+                side_effect=lambda *args, **kwargs: order.append("render"),
+            ) as run,
+        ):
+            render_final_video("test-project")
+
+        self.assertEqual(order, ["typecheck", "render"])
+        self.assertIn("--concurrency=1", run.call_args.args[0])
 
     def test_token_source_log_shows_name_and_length_without_secret(self):
         output = StringIO()
