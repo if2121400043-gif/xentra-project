@@ -16,6 +16,7 @@ from run_office import (
     _compact_dimas_scenes,
     _compact_kevin_context,
     _compact_tara_input,
+    _lint_script,
     _normalize_storyboard,
     _snap_storyboard_to_word_timings,
     _escape_text_with_breath_breaks,
@@ -1072,6 +1073,51 @@ class SceneTimingTests(unittest.TestCase):
         self.assertTrue(0 <= s2["animation_preset"]["camera_shake_frame"] < 180)
         self.assertTrue(0 <= s2["animation_preset"]["stagger_delays"]["stamp"] < 180)
         self.assertTrue(0 <= s2["sfx_moments"][0]["offset_frame"] < 180)
+
+    def test_lint_script_emits_warnings_for_duplicates_absolutes_numbers_cta_and_mascot(self):
+        research = {
+            "research_summary": {
+                "verified_facts": [
+                    {
+                        "fact": "Gelombang merah berpanjang sekitar 620 sampai 750 nanometer.",
+                        "claim_confidence": "kuat",
+                        "safe_wording": "Sekitar 620 sampai 750 nanometer.",
+                    }
+                ],
+                "concrete_metrics_or_examples": [],
+            }
+        }
+        script = {
+            "scenes": [
+                {
+                    "scene_id": 1,
+                    "scene_role": "hook",
+                    "voiceover_text": "Panjang gelombang 620 selalu menarik perhatian semua orang.",
+                    "on_screen_headline": "FAKTA UTAMA",
+                    "on_screen_subtext": "Angka 99 belum teruji.",
+                },
+                {
+                    "scene_id": 2,
+                    "scene_role": "audience_cta",
+                    "voiceover_text": "Nilai 620 ini dipandu maskot Zulfi menuju penutup.",
+                    "on_screen_headline": "FAKTA UTAMA",
+                    "on_screen_subtext": "Tulis komentar di bawah.",
+                },
+            ]
+        }
+
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            warnings = _lint_script(script, research)
+
+        joined = "\n".join(warnings)
+        self.assertIn("Angka '620'", joined)
+        self.assertIn("selalu", joined)
+        self.assertIn("angka layar '99'", joined)
+        self.assertIn("headline duplikat", joined)
+        self.assertIn("maskot/Zulfi", joined)
+        self.assertIn("tanda tanya", joined)
+        self.assertIn("LINT WARNING", stdout.getvalue())
 
     def test_spring_fps_sanitizer_defines_fps_in_every_call(self):
         source = """

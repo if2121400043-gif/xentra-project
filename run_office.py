@@ -708,6 +708,131 @@ def _snap_storyboard_to_word_timings(storyboard, script):
     return storyboard
 
 
+def _collect_research_text_and_numbers(research):
+    research_json = json.dumps(research or {}, ensure_ascii=False)
+    numbers = set(re.findall(r"\d+(?:[.,]\d+)?", research_json))
+    return research_json.casefold(), numbers
+
+
+def _collect_storyboard_texts(bp):
+    if not isinstance(bp, dict):
+        return []
+    elements = bp.get("elements") if isinstance(bp.get("elements"), dict) else {}
+    texts = [
+        bp.get("context_badge_text"),
+        elements.get("headline"),
+        elements.get("subtext"),
+        elements.get("highlight_stat"),
+        elements.get("important_stamp"),
+        elements.get("callout_value"),
+    ]
+    for item in elements.get("split_items") or []:
+        if isinstance(item, dict):
+            texts.append(item.get("label"))
+            texts.append(item.get("text"))
+    for list_key in ("steps", "list_items"):
+        for entry in elements.get(list_key) or []:
+            texts.append(entry)
+    return [str(t) for t in texts if str(t or "").strip()]
+
+
+def _lint_script(script, research, storyboard=None):
+    warnings = []
+    scenes = (script or {}).get("scenes", [])
+    if not isinstance(scenes, list):
+        scenes = []
+
+    research_text_lower, research_numbers = _collect_research_text_and_numbers(
+        research
+    )
+    sb_by_id = {
+        bp.get("scene_id"): bp
+        for bp in ((storyboard or {}).get("scenes_blueprint") or [])
+        if isinstance(bp, dict) and bp.get("scene_id") is not None
+    }
+
+    seen_numbers_scenes = {}
+    seen_headlines = {}
+    absolute_pattern = re.compile(
+        r"\b(?:100%|semua|selalu|pasti)\b|100%",
+        re.IGNORECASE,
+    )
+    mascot_pattern = re.compile(r"\b(?:maskot|mascot|zulfi)\b", re.IGNORECASE)
+
+    for idx, scene in enumerate(scenes):
+        if not isinstance(scene, dict):
+            continue
+        scene_id = scene.get("scene_id", idx + 1)
+        vo_text = str(scene.get("voiceover_text") or "")
+        headline = str(scene.get("on_screen_headline") or "").strip()
+        subtext = str(scene.get("on_screen_subtext") or "").strip()
+        bp = sb_by_id.get(scene_id)
+        screen_texts = [headline, subtext] + _collect_storyboard_texts(bp)
+
+        # 1. Numbers repeating across scenes in narration
+        for num in set(re.findall(r"\d+(?:[.,]\d+)?", vo_text)):
+            seen_numbers_scenes.setdefault(num, []).append(scene_id)
+
+        # 2. Absolute claims unless supported directly in research
+        combined_scene_texts = [vo_text] + screen_texts
+        for text_item in combined_scene_texts:
+            for abs_match in absolute_pattern.finditer(text_item):
+                term = abs_match.group(0)
+                if term.casefold() not in research_text_lower:
+                    warnings.append(
+                        f"Scene {scene_id}: kata mutlak {term!r} muncul tanpa dukungan eksplisit di riset."
+                    )
+
+        # 3. Screen numbers missing from research
+        for text_item in screen_texts:
+            for scr_num in re.findall(r"\d+(?:[.,]\d+)?", text_item):
+                if scr_num not in research_numbers:
+                    warnings.append(
+                        f"Scene {scene_id}: angka layar {scr_num!r} tidak ditemukan di 02_research.json."
+                    )
+
+        # 4. Duplicate headlines across scenes
+        if headline:
+            norm_h = re.sub(r"\s+", " ", headline.casefold())
+            if norm_h in seen_headlines:
+                warnings.append(
+                    f"Scene {scene_id}: headline duplikat {headline!r} sama dengan Scene {seen_headlines[norm_h]}."
+                )
+            else:
+                seen_headlines[norm_h] = scene_id
+
+        # 5. Mascot / persona leak
+        for text_item in combined_scene_texts:
+            if mascot_pattern.search(text_item):
+                warnings.append(
+                    f"Scene {scene_id}: menyebut kata terlarang maskot/Zulfi pada teks/narasi."
+                )
+
+    for num, scene_ids in sorted(seen_numbers_scenes.items()):
+        if len(scene_ids) > 1:
+            warnings.append(
+                f"Angka {num!r} diulang pada lebih dari 1 scene: {scene_ids}."
+            )
+
+    if scenes:
+        last_scene = scenes[-1] if isinstance(scenes[-1], dict) else {}
+        last_role = last_scene.get("scene_role")
+        last_cta_text = " ".join(
+            [
+                str(last_scene.get("voiceover_text") or ""),
+                str(last_scene.get("on_screen_subtext") or ""),
+            ]
+        )
+        if (last_role == "audience_cta" or len(scenes) >= 1) and "?" not in last_cta_text:
+            warnings.append(
+                f"Scene {last_scene.get('scene_id', len(scenes))}: CTA penutup tidak mengandung tanda tanya '?'."
+            )
+
+    for warning in warnings:
+        print(f"[⚠️] LINT WARNING: {warning}")
+    return warnings
+
+
 def _sync_remotion_json_assets():
     source_dir = os.path.join(REMOTION_DIR, "src")
     os.makedirs(source_dir, exist_ok=True)
@@ -2964,6 +3089,7 @@ def start_production(topic):
     )
     sofi_out = _normalize_storyboard(sofi_out, hafidatus_out)
     sofi_out = _snap_storyboard_to_word_timings(sofi_out, hafidatus_out)
+    _lint_script(hafidatus_out, nadia_out, sofi_out)
     save_workspace("05_storyboard.json", sofi_out)
 
     # ══════════════════════════════════════════════════════
