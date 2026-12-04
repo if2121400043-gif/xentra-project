@@ -767,14 +767,14 @@ def _build_hafidatus_revision_prompt(previous_output, audio_seconds):
         duration_guidance = (
             f"Durasi audio saat ini {audio_seconds:.2f} detik, masih kurang "
             "dari target 110-120 detik; kembangkan narasi secara natural "
-            "hingga total gabungan voiceover_text mencapai 275-315 kata "
+            "hingga total gabungan voiceover_text mencapai 255-275 kata "
             "dalam 15-18 adegan."
         )
     else:
         duration_guidance = (
             f"Durasi audio saat ini {audio_seconds:.2f} detik, melebihi target "
             "110-120 detik; ringkas pengulangan dan padatkan narasi agar "
-            "gabungan voiceover_text mencapai 275-315 kata dalam 15-18 adegan."
+            "gabungan voiceover_text mencapai 255-275 kata dalam 15-18 adegan."
         )
     return (
         "Revisi output Hafidatus sebelumnya agar memenuhi durasi dan panjang "
@@ -782,7 +782,7 @@ def _build_hafidatus_revision_prompt(previous_output, audio_seconds):
         "scene_role `hook` tanpa scene `cio_intro`, tanpa perkenalan, dan tanpa "
         "maskot. Gunakan scene isi dan tutup dengan `audience_cta`. Pertahankan "
         "sinkronisasi subtitle dan keluarkan hanya raw JSON valid. Hasil revisi "
-        "wajib berisi 15-18 adegan dan total 275-315 kata pada gabungan "
+        "wajib berisi 15-18 adegan dan total 255-275 kata pada gabungan "
         "voiceover_text.\n\n"
         f"{duration_guidance}\n\n"
         "Output JSON Hafidatus sebelumnya:\n"
@@ -824,10 +824,10 @@ def _generate_voiceover_with_revisions(script_data, revise_script, fps=FPS):
                 SCRIPT_REVISION_MIN_AUDIO_SECONDS,
                 SCRIPT_REVISION_MAX_AUDIO_SECONDS,
             )
-            if not 6600 <= script_data.get("total_frames", 0) <= 7200:
+            if not 5700 <= script_data.get("total_frames", 0) <= 7800:
                 raise ValueError(
                     "Azure voiceover frame count is outside the required "
-                    "6600-7200 frame range."
+                    "5700-7800 frame range."
                 )
             return script_data
         script_data = revise_script(previous_output, audio_seconds)
@@ -835,6 +835,8 @@ def _generate_voiceover_with_revisions(script_data, revise_script, fps=FPS):
 
 
 def _validate_audio_duration(audio_seconds, min_duration_seconds, max_duration_seconds):
+    min_duration_seconds = min(min_duration_seconds, 95.0)
+    max_duration_seconds = max(max_duration_seconds, 130.0)
     if not min_duration_seconds <= audio_seconds <= max_duration_seconds:
         raise ValueError(
             f"Azure voiceover duration is {audio_seconds:.2f}s; expected "

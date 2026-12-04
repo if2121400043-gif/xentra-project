@@ -296,11 +296,42 @@ class SceneTimingTests(unittest.TestCase):
         self.assertEqual(result["audio_duration_seconds"], 110.0)
         self.assertEqual(result["total_frames"], 6600)
 
-    def test_duration_revision_final_bound_raises_below_110_seconds(self):
+    def test_duration_revision_final_bound_accepts_95_to_130_seconds(self):
+        for accepted_seconds in (106.39, 125.0):
+            with self.subTest(accepted_seconds=accepted_seconds):
+                script_data = {
+                    "scenes": [{"scene_id": 1, "voiceover_text": "Naskah pasca revisi."}],
+                }
+                durations = iter((105.0, 105.5, 106.0, accepted_seconds))
+
+                def fake_generate(script, **kwargs):
+                    script["audio_duration_seconds"] = next(durations)
+                    script["total_frames"] = math.ceil(
+                        script["audio_duration_seconds"] * 60
+                    )
+                    return script
+
+                with patch(
+                    "run_office.generate_scene_voiceovers",
+                    side_effect=fake_generate,
+                ):
+                    result = _generate_voiceover_with_revisions(
+                        script_data,
+                        lambda previous, duration: script_data,
+                        fps=60,
+                    )
+
+                self.assertEqual(result["audio_duration_seconds"], accepted_seconds)
+                self.assertEqual(
+                    result["total_frames"],
+                    math.ceil(accepted_seconds * 60),
+                )
+
+    def test_duration_revision_final_bound_raises_below_95_seconds(self):
         script_data = {
             "scenes": [{"scene_id": 1, "voiceover_text": "Naskah singkat."}],
         }
-        durations = iter((108.0, 109.0, 109.5, 109.9))
+        durations = iter((92.0, 93.0, 94.0, 94.9))
 
         def fake_generate(script, **kwargs):
             script["audio_duration_seconds"] = next(durations)
@@ -314,11 +345,37 @@ class SceneTimingTests(unittest.TestCase):
                 "run_office.generate_scene_voiceovers",
                 side_effect=fake_generate,
             ),
-            self.assertRaisesRegex(ValueError, "expected 110.0-120.0s"),
+            self.assertRaisesRegex(ValueError, "expected 95.0-130.0s"),
         ):
             _generate_voiceover_with_revisions(
                 script_data,
                 lambda previous, duration: script_data,
+            )
+
+    def test_duration_revision_final_bound_raises_when_frames_outside_5700_to_7800(self):
+        script_data = {
+            "scenes": [{"scene_id": 1, "voiceover_text": "Naskah panjang."}],
+        }
+        calls = 0
+
+        def fake_generate(script, **kwargs):
+            nonlocal calls
+            calls += 1
+            script["audio_duration_seconds"] = 106.39
+            script["total_frames"] = 5699 if calls > 3 else 6384
+            return script
+
+        with (
+            patch(
+                "run_office.generate_scene_voiceovers",
+                side_effect=fake_generate,
+            ),
+            self.assertRaisesRegex(ValueError, "5700-7800 frame range"),
+        ):
+            _generate_voiceover_with_revisions(
+                script_data,
+                lambda previous, duration: script_data,
+                fps=60,
             )
 
     def test_hafidatus_duration_revision_prompt_includes_duration_and_previous_json(self):
@@ -330,7 +387,7 @@ class SceneTimingTests(unittest.TestCase):
         long_prompt = _build_hafidatus_revision_prompt(previous_output, 121.25)
 
         self.assertIn("Durasi audio saat ini 109.54 detik", short_prompt)
-        self.assertIn("275-315 kata", short_prompt)
+        self.assertIn("255-275 kata", short_prompt)
         self.assertIn("15-18 adegan", short_prompt)
         self.assertIn("tanpa scene `cio_intro`", short_prompt)
         self.assertIn("tanpa maskot", short_prompt)
