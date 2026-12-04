@@ -86,6 +86,8 @@ def _wait_between_employee_calls():
 TTS_VOICE = "id-ID-ArdiNeural"
 TTS_RATE = "+6%"
 TTS_PITCH = "+1Hz"
+TTS_COMMA_BREAK_MS = 150
+TTS_SENTENCE_BREAK_MS = 250
 
 # Peta optimasi fonetik 1-to-1 untuk kata serapan/brand agar pelafalan TTS natural
 # sambil menjaga ejaan baku tetap tampil rapi di subtitle layar.
@@ -176,8 +178,10 @@ def _escape_text_with_breath_breaks(text):
     fragments = []
     position = 0
     for boundary in re.finditer(r"(?:[.!?…]+(?=\s|$)|,(?=\s))", text):
+        token = text[boundary.start():boundary.end()]
+        break_ms = TTS_COMMA_BREAK_MS if token == "," else TTS_SENTENCE_BREAK_MS
         fragments.append(escape(text[position:boundary.end()]))
-        fragments.append('<break time="300ms"/>')
+        fragments.append(f'<break time="{break_ms}ms"/>')
         position = boundary.end()
     fragments.append(escape(text[position:]))
     return "".join(fragments)
@@ -1293,14 +1297,14 @@ def _build_hafidatus_revision_prompt(previous_output, audio_seconds):
         duration_guidance = (
             f"Durasi audio saat ini {audio_seconds:.2f} detik, masih kurang "
             "dari target 110-120 detik; kembangkan narasi secara natural "
-            "hingga total gabungan voiceover_text mencapai 255-275 kata "
+            "hingga total gabungan voiceover_text mencapai 270-290 kata "
             "dalam 15-18 adegan."
         )
     else:
         duration_guidance = (
             f"Durasi audio saat ini {audio_seconds:.2f} detik, melebihi target "
             "110-120 detik; ringkas pengulangan dan padatkan narasi agar "
-            "gabungan voiceover_text mencapai 255-275 kata dalam 15-18 adegan."
+            "gabungan voiceover_text mencapai 270-290 kata dalam 15-18 adegan."
         )
     return (
         "Revisi output Hafidatus sebelumnya agar memenuhi durasi dan panjang "
@@ -1308,7 +1312,7 @@ def _build_hafidatus_revision_prompt(previous_output, audio_seconds):
         "scene_role `hook` tanpa scene `cio_intro`, tanpa perkenalan, dan tanpa "
         "maskot. Gunakan scene isi dan tutup dengan `audience_cta`. Pertahankan "
         "sinkronisasi subtitle dan keluarkan hanya raw JSON valid. Hasil revisi "
-        "wajib berisi 15-18 adegan dan total 255-275 kata pada gabungan "
+        "wajib berisi 15-18 adegan dan total 270-290 kata pada gabungan "
         "voiceover_text.\n\n"
         f"{duration_guidance}\n\n"
         "Output JSON Hafidatus sebelumnya:\n"

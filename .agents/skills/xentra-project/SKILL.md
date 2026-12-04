@@ -13,9 +13,9 @@ Execute the 10 employee SOPs in [employees/](../../../employees/) **strictly in 
 
 ## Technical Baseline
 
-- **Canvas & Render**: `1080x1920`, `60 fps`, PNG frame format + `crf=16` + `yuv420p` (`remotion.config.ts`), default `--concurrency=1` (override via `REMOTION_CONCURRENCY` in CI), NO Three.js / WebGL / CSS transitions / heavy blur.
+- **Canvas & Render**: `1080x1920`, `60 fps`, JPEG (`quality=95`) frame format + `crf=16` + `yuv420p` (`remotion.config.ts`), default `--concurrency=1` (override via `REMOTION_CONCURRENCY` in CI), NO Three.js / WebGL / CSS transitions / heavy blur.
 - **Timeline**: **15–18 scenes**, **110–120 seconds** (`6600–7200` frames at 60 fps, with hard post-revision fallback tolerance `95–130s` / `5700–7800` frames in `run_office.py`).
-- **Voiceover**: Single full-track `voiceover.mp3` using Azure AI Speech `id-ID-ArdiNeural` (`rate="+6%"`, `pitch="+1Hz"`, 300 ms SSML breath breaks, `azure_bookmark_word_boundaries`).
+- **Voiceover**: Single full-track `voiceover.mp3` using Azure AI Speech `id-ID-ArdiNeural` (`rate="+6%"`, `pitch="+1Hz"`, 150 ms comma / 250 ms sentence SSML breath breaks, `azure_bookmark_word_boundaries`).
 - **Safe Zones**: top `250px`, bottom `350px`, left `80px`, right `140px`.
 
 ## Sequential Workflow
@@ -24,7 +24,7 @@ Execute the 10 employee SOPs in [employees/](../../../employees/) **strictly in 
 2. **Step 2 — Nadia (Researcher)**: Read [02_nadia_researcher.md](../../../employees/02_nadia_researcher.md) and `workspace/01_brief.json`. Verify 6–8 core facts and 2–3 metrics via authoritative sources, assigning `claim_confidence` (`kuat | sedang | lemah | diperdebatkan`) and `safe_wording`. Weak/debated claims cannot become big number stamps. Save raw JSON to `workspace/02_research.json`.
 3. **Step 3 — Zibyan (Creative Director)**: Read [03_zibyan_kadep.md](../../../employees/03_zibyan_kadep.md), `01_brief.json`, and `02_research.json`. Define topic-fitted palette (`design_system.palette`), structured `content_outline` (Hook -> explicit framework -> single-claim points -> myth vs fact if applicable -> payoff -> specific CTA linked to hook), and optional `scene_plan`. Save raw JSON to `workspace/03_concept.json`.
 4. **Step 4 — Hafidatus (Scriptwriter) + Azure Speech Sync**:
-   - Read [04_hafidatus_script.md](../../../employees/04_hafidatus_script.md) plus `01_brief.json`, `02_research.json`, `03_concept.json`. Write **15–18 scenes** totaling **255–275 words**: Scene 1 (`hook`) at 0s, middle scenes (`content`, one new claim per scene, no repeated numbers or terms, no ungrounded absolutes), final scene (`audience_cta` ending with a `?` question inviting future topic ideas).
+   - Read [04_hafidatus_script.md](../../../employees/04_hafidatus_script.md) plus `01_brief.json`, `02_research.json`, `03_concept.json`. Write **15–18 scenes** totaling **270–290 words**: Scene 1 (`hook`) at 0s, middle scenes (`content`, one new claim per scene, no repeated numbers or terms, no ungrounded absolutes), final scene (`audience_cta` ending with a `?` question inviting future topic ideas).
    - Provide natural `tts_phonetic_text` (1:1 word token parity) for foreign/loanwords without letter-by-letter hyphenation; `full_tts_script` must match concatenated `voiceover_text`. Save draft to `workspace/04_script.json`.
    - Synthesize full-track Azure `public/voiceover.mp3` & extract bookmark timings:
      ```powershell

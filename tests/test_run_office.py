@@ -390,7 +390,7 @@ class SceneTimingTests(unittest.TestCase):
         long_prompt = _build_hafidatus_revision_prompt(previous_output, 121.25)
 
         self.assertIn("Durasi audio saat ini 109.54 detik", short_prompt)
-        self.assertIn("255-275 kata", short_prompt)
+        self.assertIn("270-290 kata", short_prompt)
         self.assertIn("15-18 adegan", short_prompt)
         self.assertIn("tanpa scene `cio_intro`", short_prompt)
         self.assertIn("tanpa maskot", short_prompt)
@@ -1820,14 +1820,14 @@ class SsmlFormattingTests(unittest.TestCase):
 
         self.assertEqual(
             formatted,
-            'Halo &amp; teman.<break time="300ms"/> Benar?'
-            '<break time="300ms"/> Ya...<break time="300ms"/>',
+            'Halo &amp; teman.<break time="250ms"/> Benar?'
+            '<break time="250ms"/> Ya...<break time="250ms"/>',
         )
 
     def test_adds_breath_after_clause_comma(self):
         self.assertEqual(
             _escape_text_with_breath_breaks("Satu, dua"),
-            'Satu,<break time="300ms"/> dua',
+            'Satu,<break time="150ms"/> dua',
         )
 
 
