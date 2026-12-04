@@ -88,6 +88,10 @@ TTS_RATE = "+6%"
 TTS_PITCH = "+1Hz"
 TTS_COMMA_BREAK_MS = 150
 TTS_SENTENCE_BREAK_MS = 250
+_VOICEOVER_WORD_RE = re.compile(r"[^\W_]+(?:[’'-][^\W_]+)*", re.UNICODE)
+_SPELLED_OUT_WORD_RE = re.compile(
+    r"(?<!\w)(?:[A-Za-z]-){2,}[A-Za-z](?!\w)"
+)
 
 # Peta optimasi fonetik 1-to-1 untuk kata serapan/brand agar pelafalan TTS natural
 # sambil menjaga ejaan baku tetap tampil rapi di subtitle layar.
@@ -145,33 +149,88 @@ def _build_phonetic_text(scene):
 
 
 def _sync_scene_phonetic_texts(script_data):
-    spelled_out_word = re.compile(
-        r"(?<!\w)(?:[A-Za-z]-){2,}[A-Za-z](?!\w)"
-    )
-    for scene in script_data.get("scenes", []):
+    for scene in script_data.get("scenes") or []:
+        if not isinstance(scene, dict):
+            continue
         display_text = scene.get("voiceover_text", "")
         phonetic_text = scene.get("tts_phonetic_text", "")
         if not isinstance(display_text, str):
             continue
         if not isinstance(phonetic_text, str):
             phonetic_text = ""
-        display_words = {
-            word.casefold()
-            for word in re.findall(
-                r"[^\W_]+(?:[’'-][^\W_]+)*",
-                display_text,
-                re.UNICODE,
-            )
-        }
+        display_tokens = _VOICEOVER_WORD_RE.findall(display_text)
+        phonetic_tokens = _VOICEOVER_WORD_RE.findall(phonetic_text)
+        display_words = {word.casefold() for word in display_tokens}
         contains_invented_spelling = any(
             word.casefold() not in display_words
-            for word in spelled_out_word.findall(phonetic_text)
+            for word in _SPELLED_OUT_WORD_RE.findall(phonetic_text)
         )
         if (
             len(phonetic_text.split()) != len(display_text.split())
+            or len(phonetic_tokens) != len(display_tokens)
             or contains_invented_spelling
         ):
             scene["tts_phonetic_text"] = display_text
+
+
+def _normalize_scene_voiceover_fields(script_data):
+    """Ensure dict scenes expose normalized string voiceover_text when aliases are present."""
+    scenes = script_data.get("scenes")
+    if not isinstance(scenes, list):
+        return
+    for scene in scenes:
+        if not isinstance(scene, dict):
+            continue
+        raw_voiceover = scene.get("voiceover_text")
+        voiceover = raw_voiceover.strip() if isinstance(raw_voiceover, str) else ""
+        if not voiceover:
+            for alias in ("narration", "spoken_text", "tts_text", "script_text"):
+                candidate = scene.get(alias)
+                if isinstance(candidate, str) and candidate.strip():
+                    voiceover = candidate.strip()
+                    break
+        scene["voiceover_text"] = voiceover
+
+
+def _find_missing_voiceover_scene_ids(script_data):
+    """Return identifiers of scenes lacking any spoken voiceover words."""
+    scenes = script_data.get("scenes")
+    if not isinstance(scenes, list):
+        return []
+    missing_ids = []
+    for index, scene in enumerate(scenes, start=1):
+        if not isinstance(scene, dict):
+            missing_ids.append(index)
+            continue
+        text = str(scene.get("voiceover_text") or "").strip()
+        if not text or not _VOICEOVER_WORD_RE.findall(text):
+            missing_ids.append(scene.get("scene_id", index))
+    return missing_ids
+
+
+def _drop_empty_voiceover_scenes(script_data):
+    """Drop scenes without spoken words while keeping remaining scene numbering contiguous."""
+    scenes = script_data.get("scenes")
+    if not isinstance(scenes, list):
+        return []
+    valid_scenes = []
+    for scene in scenes:
+        if not isinstance(scene, dict):
+            continue
+        text = str(scene.get("voiceover_text") or "").strip()
+        if text and _VOICEOVER_WORD_RE.findall(text):
+            valid_scenes.append(scene)
+    for idx, scene in enumerate(valid_scenes, start=1):
+        scene["scene_id"] = idx
+    if valid_scenes:
+        valid_scenes[0]["scene_role"] = "hook"
+        if len(valid_scenes) > 1:
+            for mid in valid_scenes[1:-1]:
+                mid["scene_role"] = "content"
+            valid_scenes[-1]["scene_role"] = "audience_cta"
+    script_data["scenes"] = valid_scenes
+    _sync_full_tts_script(script_data)
+    return valid_scenes
 
 
 def _escape_text_with_breath_breaks(text):
@@ -1285,15 +1344,33 @@ def _scene_timing_from_boundaries(scenes, boundary_ticks, total_frames, fps):
 
 
 def _sync_full_tts_script(script_data):
+    scenes = script_data.get("scenes") or []
     script_data["full_tts_script"] = " ".join(
-        scene["voiceover_text"].strip()
-        for scene in script_data["scenes"]
-        if scene.get("voiceover_text")
+        str(scene.get("voiceover_text") or "").strip()
+        for scene in scenes
+        if isinstance(scene, dict) and str(scene.get("voiceover_text") or "").strip()
     )
 
 
 def _build_hafidatus_revision_prompt(previous_output, audio_seconds):
-    if audio_seconds < SCRIPT_REVISION_MIN_AUDIO_SECONDS:
+    scenes = previous_output.get("scenes") if isinstance(previous_output, dict) else None
+    missing_ids = _find_missing_voiceover_scene_ids(previous_output or {})
+    if not isinstance(scenes, list) or not scenes:
+        duration_guidance = (
+            "Output sebelumnya tidak memiliki daftar scenes yang valid. "
+            "Buat ulang seluruh 15-18 adegan dengan field voiceover_text terisi "
+            "hingga total gabungan voiceover_text mencapai 270-290 kata."
+        )
+    elif missing_ids:
+        missing_label = ", ".join(str(scene_id) for scene_id in missing_ids)
+        duration_guidance = (
+            f"Scene {missing_label} pada output sebelumnya kosong atau tidak "
+            "memiliki voiceover_text yang dapat dibacakan TTS. Isi SELURUH "
+            "15-18 scene dengan voiceover_text bahasa Indonesia alami yang "
+            "tidak kosong (dilarang membuat scene tanpa suara), hingga total "
+            "gabungan voiceover_text mencapai 270-290 kata."
+        )
+    elif audio_seconds < SCRIPT_REVISION_MIN_AUDIO_SECONDS:
         duration_guidance = (
             f"Durasi audio saat ini {audio_seconds:.2f} detik, masih kurang "
             "dari target 110-120 detik; kembangkan narasi secara natural "
@@ -1323,11 +1400,36 @@ def _build_hafidatus_revision_prompt(previous_output, audio_seconds):
 def _generate_voiceover_with_revisions(script_data, revise_script, fps=FPS):
     revision_count = 0
     while True:
+        _normalize_scene_voiceover_fields(script_data)
         _sync_full_tts_script(script_data)
         _sync_scene_phonetic_texts(script_data)
         previous_output = json.loads(
             json.dumps(script_data, ensure_ascii=False)
         )
+        scenes = script_data.get("scenes")
+        missing_ids = _find_missing_voiceover_scene_ids(script_data)
+        if not isinstance(scenes, list) or not scenes or missing_ids:
+            if revision_count < MAX_SCRIPT_DURATION_REVISIONS:
+                print(
+                    f"[⚠️] Output Hafidatus memiliki scene tanpa "
+                    f"voiceover_text ({missing_ids or 'scenes kosong'}); "
+                    f"meminta revisi otomatis "
+                    f"({revision_count + 1}/{MAX_SCRIPT_DURATION_REVISIONS})..."
+                )
+                script_data = revise_script(previous_output, 0.0)
+                revision_count += 1
+                continue
+            valid_scenes = _drop_empty_voiceover_scenes(script_data)
+            if not valid_scenes:
+                first_missing = missing_ids[0] if missing_ids else None
+                raise ValueError(
+                    f"Scene {first_missing} has no voiceover_text."
+                )
+            print(
+                f"[⚠️] Menghapus scene kosong {missing_ids} setelah revisi "
+                f"maksimal; tersisa {len(valid_scenes)} scene valid."
+            )
+
         script_data = generate_scene_voiceovers(
             script_data,
             fps=fps,
@@ -1382,6 +1484,7 @@ def generate_scene_voiceovers(
     max_duration_seconds=MAX_ACCEPTABLE_AUDIO_SECONDS,
     validate_duration=True,
 ):
+    _normalize_scene_voiceover_fields(script_data)
     _sync_full_tts_script(script_data)
     print("\n[🎙️] Mengirim full_tts_script ke Azure AI Speech...")
     voiceover_path = os.path.join(REMOTION_DIR, "public", "voiceover.mp3")
@@ -3072,6 +3175,7 @@ def start_production(topic):
         "04_hafidatus_script.md", 
         f"Brief CIO:\n{json.dumps(zulfi_out, ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nKonsep Kreatif Zibyan:\n{json.dumps(zibyan_out, ensure_ascii=False)}"
     )
+    save_workspace("04_script.json", hafidatus_out)
     technical_constraints = zulfi_out.get("technical_constraints", {})
     fps = technical_constraints.get("fps", FPS)
 
@@ -3098,10 +3202,11 @@ def start_production(topic):
     # STEP 5 ➜ Sofi (Storyboard 2.5D Terstruktur)
     #   Input: 03_concept.json (design_system), 02_research.json, 04_script.json, aset SFX
     # ══════════════════════════════════════════════════════
+    design_system = zibyan_out.get("design_system", zibyan_out)
     sofi_out = run_employee(
         "Sofi (Desainer Storyboard 2.5D)", 
         "05_sofi_storyboard.md", 
-        f"Sistem Desain Zibyan:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nNaskah Scene Hafidatus (sudah disinkronkan dengan durasi audio):\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}\n\nAset SFX Tersedia di public/sfx/: {json.dumps(available_sfx, ensure_ascii=False)}"
+        f"Sistem Desain Zibyan:\n{json.dumps(design_system, ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nNaskah Scene Hafidatus (sudah disinkronkan dengan durasi audio):\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}\n\nAset SFX Tersedia di public/sfx/: {json.dumps(available_sfx, ensure_ascii=False)}"
     )
     sofi_out = _normalize_storyboard(sofi_out, hafidatus_out)
     sofi_out = _snap_storyboard_to_word_timings(sofi_out, hafidatus_out)
@@ -3133,7 +3238,7 @@ def start_production(topic):
         "Reza (Motion Coder 2.5D)", 
         "07_reza_coder.md", 
         (
-            f"Design System 2.5D:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\n"
+            f"Design System 2.5D:\n{json.dumps(design_system, ensure_ascii=False)}\n\n"
             f"Script & Word Timings (tersimpan di workspace/04_script.json):\n"
             f"{json.dumps(hafidatus_out, ensure_ascii=False)}\n\n"
             f"Scenes Blueprint Terstruktur:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\n"

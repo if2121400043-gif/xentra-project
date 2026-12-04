@@ -16,7 +16,10 @@ from run_office import (
     _compact_dimas_scenes,
     _compact_kevin_context,
     _compact_tara_input,
+    _drop_empty_voiceover_scenes,
+    _find_missing_voiceover_scene_ids,
     _lint_script,
+    _normalize_scene_voiceover_fields,
     _normalize_storyboard,
     _snap_storyboard_to_word_timings,
     _escape_text_with_breath_breaks,
@@ -397,6 +400,104 @@ class SceneTimingTests(unittest.TestCase):
         self.assertIn(json.dumps(previous_output, ensure_ascii=False), short_prompt)
         self.assertIn("Durasi audio saat ini 121.25 detik", long_prompt)
         self.assertIn("ringkas pengulangan", long_prompt)
+
+    def test_revision_repairs_empty_voiceover_scene_before_calling_tts(self):
+        broken_script = {
+            "scenes": [
+                {"scene_id": 1, "scene_role": "hook", "voiceover_text": "Pembuka singkat."},
+                {"scene_id": 12, "scene_role": "content", "voiceover_text": "   "},
+            ],
+        }
+        fixed_script = {
+            "scenes": [
+                {"scene_id": 1, "scene_role": "hook", "voiceover_text": "Pembuka singkat."},
+                {"scene_id": 12, "scene_role": "audience_cta", "voiceover_text": "Penutup lengkap?"},
+            ],
+        }
+        revision_prompts = []
+
+        def fake_revise(previous, duration):
+            revision_prompts.append(
+                _build_hafidatus_revision_prompt(previous, duration)
+            )
+            return fixed_script
+
+        def fake_generate(script, **kwargs):
+            script["audio_duration_seconds"] = 114.0
+            script["total_frames"] = 6840
+            return script
+
+        with (
+            patch("run_office.generate_scene_voiceovers", side_effect=fake_generate) as generate,
+            redirect_stdout(StringIO()),
+        ):
+            result = _generate_voiceover_with_revisions(
+                broken_script,
+                fake_revise,
+                fps=60,
+            )
+
+        self.assertEqual(len(revision_prompts), 1)
+        self.assertIn("Scene 12", revision_prompts[0])
+        self.assertIn("kosong", revision_prompts[0])
+        generate.assert_called_once()
+        self.assertEqual(result["total_frames"], 6840)
+
+    def test_revision_drops_empty_scene_after_max_retries_when_valid_scenes_remain(self):
+        partial_script = {
+            "scenes": [
+                {"scene_id": 1, "scene_role": "content", "voiceover_text": "Kalimat satu."},
+                {"scene_id": 12, "scene_role": "content", "voiceover_text": ""},
+                {"scene_id": 16, "scene_role": "content", "voiceover_text": "Pertanyaan akhir?"},
+            ],
+        }
+
+        def fake_generate(script, **kwargs):
+            self.assertEqual([s["scene_id"] for s in script["scenes"]], [1, 2])
+            self.assertEqual([s["scene_role"] for s in script["scenes"]], ["hook", "audience_cta"])
+            script["audio_duration_seconds"] = 112.0
+            script["total_frames"] = 6720
+            return script
+
+        revise_mock = Mock(side_effect=lambda prev, sec: json.loads(json.dumps(partial_script)))
+        with (
+            patch("run_office.generate_scene_voiceovers", side_effect=fake_generate) as generate,
+            redirect_stdout(StringIO()),
+        ):
+            result = _generate_voiceover_with_revisions(
+                partial_script,
+                revise_mock,
+                fps=60,
+            )
+
+        self.assertEqual(revise_mock.call_count, 3)
+        generate.assert_called_once()
+        self.assertEqual(result["audio_duration_seconds"], 112.0)
+
+    def test_revision_raises_when_all_scenes_lack_voiceover_text_after_retries(self):
+        all_empty = {
+            "scenes": [{"scene_id": 1, "voiceover_text": ""}],
+        }
+        revise_mock = Mock(return_value=all_empty)
+        with (
+            redirect_stdout(StringIO()),
+            self.assertRaisesRegex(ValueError, "Scene 1 has no voiceover_text"),
+        ):
+            _generate_voiceover_with_revisions(all_empty, revise_mock, fps=60)
+        self.assertEqual(revise_mock.call_count, 3)
+
+    def test_normalize_scene_voiceover_fields_recovers_alias_keys(self):
+        script_data = {
+            "scenes": [
+                {"scene_id": 1, "narration": "Narasi alias."},
+                {"scene_id": 2, "tts_text": "Teks TTS alias."},
+                {"scene_id": 3, "voiceover_text": ""},
+            ],
+        }
+        _normalize_scene_voiceover_fields(script_data)
+        self.assertEqual(script_data["scenes"][0]["voiceover_text"], "Narasi alias.")
+        self.assertEqual(script_data["scenes"][1]["voiceover_text"], "Teks TTS alias.")
+        self.assertEqual(_find_missing_voiceover_scene_ids(script_data), [3])
 
     def test_phonetic_text_with_letter_spelling_is_replaced_by_display_text(self):
         script_data = {
