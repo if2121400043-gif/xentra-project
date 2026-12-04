@@ -1672,6 +1672,25 @@ import { tone as paletteTone } from './not-created-2.json';
         self.assertEqual(order, ["typecheck", "render"])
         self.assertIn("--concurrency=1", run.call_args.args[0])
 
+    def test_remotion_render_reads_concurrency_env_with_safe_default(self):
+        with (
+            patch.dict(os.environ, {"REMOTION_CONCURRENCY": "4"}),
+            patch("run_office.os.makedirs"),
+            patch("run_office._typecheck_remotion_project"),
+            patch("run_office.subprocess.run") as run,
+        ):
+            render_final_video("test-project")
+        self.assertIn("--concurrency=4", run.call_args.args[0])
+
+        with (
+            patch.dict(os.environ, {"REMOTION_CONCURRENCY": "invalid"}),
+            patch("run_office.os.makedirs"),
+            patch("run_office._typecheck_remotion_project"),
+            patch("run_office.subprocess.run") as run_invalid,
+        ):
+            render_final_video("test-project")
+        self.assertIn("--concurrency=1", run_invalid.call_args.args[0])
+
     def test_remotion_tsconfig_allows_dynamic_json_types(self):
         config_path = os.path.join(REMOTION_DIR, "tsconfig.json")
         with open(config_path, encoding="utf-8") as config_file:

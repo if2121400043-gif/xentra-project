@@ -2821,11 +2821,21 @@ def _typecheck_remotion_project():
             target_file.write(repaired_tsx)
 
 
+def _get_remotion_concurrency():
+    raw = str(os.environ.get("REMOTION_CONCURRENCY", "1") or "1").strip()
+    try:
+        parsed = int(raw)
+        return parsed if parsed >= 1 else 1
+    except ValueError:
+        return 1
+
+
 def render_final_video(project_id):
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     output_filename = f"{project_id}.mp4"
     output_path = os.path.join(OUTPUT_DIR, output_filename)
-    render_cmd = f'npx remotion render src/index.ts MainVideo "{output_path}" --codec=h264 --concurrency=1'
+    concurrency = _get_remotion_concurrency()
+    render_cmd = f'npx remotion render src/index.ts MainVideo "{output_path}" --codec=h264 --concurrency={concurrency}'
     _typecheck_remotion_project()
     print(f"\n[🎬] Memulai proses rendering video ke: {output_path}")
     print("Mohon tunggu sebentar...")

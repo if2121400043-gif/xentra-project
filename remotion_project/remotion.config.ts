@@ -8,6 +8,8 @@
 import { Config } from "@remotion/cli/config";
 
 Config.setRspack(true);
-Config.setVideoImageFormat("jpeg");
+Config.setVideoImageFormat("png");
+Config.setCrf(16);
+Config.setPixelFormat("yuv420p");
 Config.setOverwriteOutput(true);
 Config.setDefaultPremountInSeconds(1);
