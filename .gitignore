@@ -23,8 +23,6 @@ workspace/preview_frames/
 !remotion_project/src/
 !remotion_project/src/**
 !remotion_project/public/
-!remotion_project/public/mascot/
-!remotion_project/public/mascot/**
 !remotion_project/public/sfx/
 !remotion_project/public/sfx/**
 !remotion_project/package.json

@@ -32,7 +32,5 @@ output/
 *.mkv
 
 # Keep source assets required by the Xentra composition.
-!public/mascot/
-!public/mascot/**
 !public/sfx/
 !public/sfx/**
