@@ -1906,6 +1906,7 @@ interface Scene {
 
 interface StoryboardScene {
   scene_id: number;
+  context_badge_text?: string;
   layout_template?: string;
   animation_preset?: {
     camera_motion?: string;
@@ -1918,12 +1919,19 @@ interface StoryboardScene {
   elements?: {
     lucide_icon?: string;
     highlight_stat?: string;
+    highlight_keyword?: string;
     card_layout?: string;
+    visual_motif?: string;
+    tone?: string;
     important_stamp?: string;
     callout_value?: string;
     headline?: string;
     subtext?: string;
     split_labels?: string[];
+    split_items?: Array<{ label?: string; text?: string }>;
+    beats?: Array<{ keyword?: string; effect?: string }>;
+    steps?: string[];
+    list_items?: string[];
   };
 }
 
@@ -1957,7 +1965,7 @@ const SFX_BY_SCENE = (Array.isArray(RAW_SOUND_EVENTS)
   ? RAW_SOUND_EVENTS
   : []) as SceneSoundEvents[];
 const TOPIC =
-  CONCEPT_DATA?.concept?.angle_title ?? 'Xentra Project • Cerita Sains';
+  CONCEPT_DATA?.concept?.angle_title ?? 'Xentra Project';
 const ACCENT =
   DESIGN_SYSTEM?.palette?.primary_accent ?? '#38BDF8';
 
