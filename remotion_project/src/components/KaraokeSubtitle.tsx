@@ -2,9 +2,12 @@ import React from 'react';
 import { spring, useCurrentFrame, useVideoConfig } from 'remotion';
 
 export interface KaraokeWordTiming {
-  word: string;
-  start_frame: number;
-  end_frame: number;
+  text?: string;
+  word?: string;
+  startFrame: number;
+  endFrame: number;
+  highlightKeyword?: string | boolean;
+  isKeyword?: boolean;
 }
 
 interface KaraokeSubtitleProps {
@@ -17,8 +20,8 @@ export const KaraokeSubtitle: React.FC<KaraokeSubtitleProps> = ({
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const activeIndex = wordTimings.findIndex(
-    ({ start_frame, end_frame }) =>
-      frame >= start_frame && frame < end_frame,
+    ({ startFrame, endFrame }) =>
+      frame >= startFrame && frame < endFrame,
   );
 
   if (activeIndex < 0) {
@@ -32,7 +35,7 @@ export const KaraokeSubtitle: React.FC<KaraokeSubtitleProps> = ({
   );
   const activeWord = wordTimings[activeIndex];
   const wordPop = spring({
-    frame: Math.max(0, frame - activeWord.start_frame),
+    frame: Math.max(0, frame - activeWord.startFrame),
     fps,
     config: { damping: 12, stiffness: 190, mass: 0.7 },
   });
@@ -63,10 +66,17 @@ export const KaraokeSubtitle: React.FC<KaraokeSubtitleProps> = ({
       {visibleWords.map((item, index) => {
         const wordIndex = firstVisibleIndex + index;
         const isActive = wordIndex === activeIndex;
-        const highlightColor = wordIndex % 2 === 0 ? '#FACC15' : '#22C55E';
+        const text = item.text ?? item.word ?? '';
+        const isKeyword =
+          item.isKeyword === true ||
+          item.highlightKeyword === true ||
+          (typeof item.highlightKeyword === 'string' &&
+            item.highlightKeyword.toLowerCase() === text.toLowerCase());
+        const highlightColor =
+          isKeyword || wordIndex % 2 === 0 ? '#FACC15' : '#22C55E';
         return (
           <span
-            key={`${wordIndex}-${item.word}`}
+            key={`${wordIndex}-${text}`}
             style={{
               display: 'inline-block',
               padding: isActive ? '8px 16px 10px' : '5px 0',
@@ -83,7 +93,7 @@ export const KaraokeSubtitle: React.FC<KaraokeSubtitleProps> = ({
                 : 'scale(1)',
             }}
           >
-            {item.word}
+            {text}
           </span>
         );
       })}

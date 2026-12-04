@@ -1672,6 +1672,15 @@ import {
 import { SceneStageCard } from './components/SceneStageCard';
 import { TopProgressHeader } from './components/TopProgressHeader';
 
+interface ScriptWordTiming {
+  text?: string;
+  word?: string;
+  start_frame: number;
+  end_frame: number;
+  highlight_keyword?: string | boolean;
+  is_keyword?: boolean;
+}
+
 interface Scene {
   scene_id: number;
   scene_role: string;
@@ -1679,7 +1688,8 @@ interface Scene {
   duration_frames: number;
   on_screen_headline: string;
   on_screen_subtext: string;
-  word_timings: KaraokeWordTiming[];
+  highlight_keyword?: string;
+  word_timings: ScriptWordTiming[];
 }
 
 interface StoryboardScene {
@@ -1728,6 +1738,16 @@ const TOPIC =
   conceptData.concept?.angle_title || 'Xentra Project • Cerita Sains';
 const ACCENT = conceptData.design_system?.palette?.primary_accent;
 
+const toKaraokeWordTimings = (scene: Scene): KaraokeWordTiming[] =>
+  (scene.word_timings ?? []).map((timing) => ({
+    text: timing.text,
+    word: timing.word,
+    startFrame: timing.start_frame,
+    endFrame: timing.end_frame,
+    highlightKeyword: timing.highlight_keyword ?? scene.highlight_keyword,
+    isKeyword: timing.is_keyword,
+  }));
+
 export const MainVideo: React.FC = () => (
   <AbsoluteFill
     style={{
@@ -1744,6 +1764,7 @@ export const MainVideo: React.FC = () => (
       const events =
         SFX_BY_SCENE.find((entry) => entry.scene_id === scene.scene_id)
           ?.events ?? [];
+      const wordTimings = toKaraokeWordTimings(scene);
 
       return (
         <Sequence
@@ -1760,7 +1781,7 @@ export const MainVideo: React.FC = () => (
               sceneIndex={sceneIndex}
               sceneCount={SCENES.length}
             />
-            <KaraokeSubtitle wordTimings={scene.word_timings ?? []} />
+            <KaraokeSubtitle wordTimings={wordTimings} />
           </AbsoluteFill>
           {events
             .filter(
@@ -1940,6 +1961,10 @@ def _typecheck_remotion_project():
             "Ikuti kontrak props yang tercantum di SOP. Pertahankan dan "
             "gunakan import permanen `Backdrop25D`, `TopProgressHeader`, "
             "`SceneStageCard`, dan `KaraokeSubtitle` dari `./components/`; "
+            "normalisasikan `word_timings` script (`word`, `start_frame`, "
+            "`end_frame`) menjadi `KaraokeWordTiming[]` (`text?`/`word?`, "
+            "`startFrame`, `endFrame`, `highlightKeyword?`, `isKeyword?`) "
+            "sebelum mengirim prop `wordTimings`; "
             "jangan hapus, ganti dengan teks mentah, atau mengarang modul "
             "lain. Jangan render field deskripsi Sofi seperti "
             "`layer_composition`, `visual_direction`, `midground_layer`, "
@@ -2299,6 +2324,10 @@ def start_production(topic):
             "Wajib impor dan gunakan komponen permanen `Backdrop25D`, "
             "`TopProgressHeader`, `SceneStageCard`, dan `KaraokeSubtitle` "
             "dari `./components/`. Render data scene terstruktur melalui "
+            "`word_timings` dari JSON memakai `word`, `start_frame`, dan "
+            "`end_frame`; normalisasikan timing ke `text?`/`word?`, "
+            "`startFrame`, `endFrame`, `highlightKeyword?`, dan `isKeyword?` "
+            "sebelum `<KaraokeSubtitle wordTimings={wordTimings} />`. "
             "`lucide_icon`, `highlight_stat`, `card_layout`, "
             "`mascot_expression`, dan `camera_motion`; jangan menulis SVG "
             "mentah. Audio voiceover harus satu kali memakai "
