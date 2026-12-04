@@ -309,6 +309,229 @@ def _normalize_remotion_design_system(data):
     return result
 
 
+def _trim_at_word_boundary(value, max_chars):
+    text = re.sub(r"\s+", " ", str(value or "").strip())
+    if not text or len(text) <= max_chars:
+        return text
+    kept = []
+    for word in text.split(" "):
+        candidate = f"{' '.join(kept)} {word}".strip()
+        if len(candidate) <= max_chars:
+            kept.append(word)
+        else:
+            break
+    return " ".join(kept) if kept else text[:max_chars].strip()
+
+
+def _has_valid_split_items(items):
+    if not isinstance(items, list) or len(items) < 2:
+        return False
+    valid_count = 0
+    for item in items:
+        if (
+            isinstance(item, dict)
+            and isinstance(item.get("label"), str)
+            and item["label"].strip()
+            and isinstance(item.get("text"), str)
+            and item["text"].strip()
+        ):
+            valid_count += 1
+    return valid_count >= 2
+
+
+def _normalize_storyboard(storyboard, script):
+    if not isinstance(storyboard, dict):
+        storyboard = {}
+    else:
+        storyboard = json.loads(json.dumps(storyboard, ensure_ascii=False))
+
+    valid_motifs = (
+        "big_number",
+        "versus_cards",
+        "myth_vs_fact",
+        "process_flow",
+        "signal_wave",
+        "dot_map",
+        "list_reveal",
+        "cta_comment",
+    )
+    allowed_tones = {"danger", "info", "positive", "neutral"}
+    allowed_effects = {"stamp", "counter", "punch", "swap", "highlight"}
+    layout_to_motif = {
+        "hero_center": "process_flow",
+        "stat_gauge": "big_number",
+        "split_compare": "versus_cards",
+        "kinetic_callout": "signal_wave",
+    }
+    fallback_rotation = (
+        "signal_wave",
+        "big_number",
+        "process_flow",
+        "list_reveal",
+        "dot_map",
+        "myth_vs_fact",
+    )
+    fallback_icons = (
+        "Sparkles",
+        "Activity",
+        "Layers",
+        "Target",
+        "TrendingUp",
+        "Search",
+        "Compass",
+        "BarChart3",
+    )
+
+    script_scenes = (script or {}).get("scenes", [])
+    if not isinstance(script_scenes, list):
+        script_scenes = []
+    script_by_id = {
+        scene.get("scene_id"): scene
+        for scene in script_scenes
+        if isinstance(scene, dict) and scene.get("scene_id") is not None
+    }
+
+    raw_blueprint = storyboard.get("scenes_blueprint")
+    if not isinstance(raw_blueprint, list):
+        raw_blueprint = []
+    blueprint_by_id = {
+        scene.get("scene_id"): scene
+        for scene in raw_blueprint
+        if isinstance(scene, dict) and scene.get("scene_id") is not None
+    }
+
+    ordered_ids = [
+        scene.get("scene_id")
+        for scene in script_scenes
+        if isinstance(scene, dict) and scene.get("scene_id") is not None
+    ]
+    if not ordered_ids:
+        ordered_ids = [
+            scene.get("scene_id", idx + 1)
+            for idx, scene in enumerate(raw_blueprint)
+            if isinstance(scene, dict)
+        ]
+
+    normalized_scenes = []
+    prev_motif = None
+    prev_icon = None
+
+    for idx, scene_id in enumerate(ordered_ids):
+        script_scene = script_by_id.get(scene_id, {})
+        bp = dict(blueprint_by_id.get(scene_id) or {})
+        bp["scene_id"] = scene_id
+        scene_role = bp.get("scene_role") or script_scene.get("scene_role") or "content"
+        bp["scene_role"] = scene_role
+        if "start_frame" in script_scene:
+            bp["start_frame"] = script_scene["start_frame"]
+        if "duration_frames" in script_scene:
+            bp["duration_frames"] = script_scene["duration_frames"]
+        if "audio_file" in script_scene:
+            bp["audio_file"] = script_scene["audio_file"]
+
+        raw_badge = bp.get("context_badge_text")
+        if isinstance(raw_badge, str):
+            trimmed_badge = _trim_at_word_boundary(raw_badge, 36)
+            if trimmed_badge.casefold().replace("_", " ") in {
+                "hook",
+                "content",
+                "audience cta",
+                "audience_cta",
+                scene_role.casefold().replace("_", " "),
+            }:
+                trimmed_badge = ""
+            bp["context_badge_text"] = trimmed_badge
+
+        elements = bp.get("elements")
+        elements = dict(elements) if isinstance(elements, dict) else {}
+
+        for text_key, max_len in (
+            ("headline", 64),
+            ("subtext", 110),
+            ("important_stamp", 32),
+            ("callout_value", 32),
+            ("highlight_stat", 32),
+        ):
+            if text_key in elements and elements[text_key] is not None:
+                elements[text_key] = _trim_at_word_boundary(elements[text_key], max_len)
+
+        raw_split = elements.get("split_items")
+        if isinstance(raw_split, list):
+            clean_split = []
+            for item in raw_split[:2]:
+                if isinstance(item, dict):
+                    label = _trim_at_word_boundary(item.get("label", ""), 28)
+                    text = _trim_at_word_boundary(item.get("text", ""), 95)
+                    if label and text:
+                        clean_split.append({"label": label, "text": text})
+            elements["split_items"] = clean_split
+
+        for list_key, max_items in (("steps", 4), ("list_items", 3)):
+            if isinstance(elements.get(list_key), list):
+                elements[list_key] = [
+                    _trim_at_word_boundary(entry, 75)
+                    for entry in elements[list_key][:max_items]
+                    if str(entry or "").strip()
+                ]
+
+        tone = elements.get("tone")
+        elements["tone"] = tone if tone in allowed_tones else "neutral"
+
+        raw_motif = elements.get("visual_motif")
+        card_layout = elements.get("card_layout") or bp.get("layout_template")
+        if scene_role == "audience_cta" and raw_motif not in valid_motifs:
+            motif = "cta_comment"
+        elif raw_motif in valid_motifs:
+            motif = raw_motif
+        else:
+            motif = layout_to_motif.get(
+                card_layout,
+                fallback_rotation[idx % len(fallback_rotation)],
+            )
+
+        if motif == "versus_cards" and not _has_valid_split_items(
+            elements.get("split_items")
+        ):
+            motif = "list_reveal" if prev_motif != "list_reveal" else "process_flow"
+
+        if motif == prev_motif and scene_role != "audience_cta":
+            candidates = [
+                candidate
+                for candidate in fallback_rotation
+                if candidate != prev_motif
+            ]
+            motif = candidates[idx % len(candidates)]
+        elements["visual_motif"] = motif
+
+        icon = elements.get("lucide_icon")
+        if not isinstance(icon, str) or not icon.strip() or icon == prev_icon:
+            icon_candidates = [
+                candidate for candidate in fallback_icons if candidate != prev_icon
+            ]
+            icon = icon_candidates[idx % len(icon_candidates)]
+        elements["lucide_icon"] = icon.strip()
+
+        raw_beats = elements.get("beats")
+        if isinstance(raw_beats, list):
+            clean_beats = []
+            for beat in raw_beats[:4]:
+                if isinstance(beat, dict) and str(beat.get("keyword") or "").strip():
+                    effect = beat.get("effect")
+                    clean_beats.append({
+                        "keyword": str(beat["keyword"]).strip(),
+                        "effect": effect if effect in allowed_effects else "stamp",
+                    })
+            elements["beats"] = clean_beats
+
+        bp["elements"] = elements
+        normalized_scenes.append(bp)
+        prev_motif = motif
+        prev_icon = icon
+
+    storyboard["scenes_blueprint"] = normalized_scenes
+    return storyboard
+
+
 def _sync_remotion_json_assets():
     source_dir = os.path.join(REMOTION_DIR, "src")
     os.makedirs(source_dir, exist_ok=True)
@@ -2432,12 +2655,21 @@ def _compact_tara_input(storyboard, script_scenes):
             "elements": _pick_fields(
                 elements,
                 (
+                    "visual_motif",
+                    "tone",
+                    "lucide_icon",
+                    "highlight_stat",
+                    "card_layout",
                     "headline",
                     "subtext",
                     "highlight_keyword",
                     "important_stamp",
                     "callout_value",
                     "split_labels",
+                    "split_items",
+                    "beats",
+                    "steps",
+                    "list_items",
                 ),
             ),
         })
@@ -2554,6 +2786,7 @@ def start_production(topic):
         "05_sofi_storyboard.md", 
         f"Sistem Desain Zibyan:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nNaskah Scene Hafidatus (sudah disinkronkan dengan durasi audio):\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}\n\nAset SFX Tersedia di public/sfx/: {json.dumps(available_sfx, ensure_ascii=False)}"
     )
+    sofi_out = _normalize_storyboard(sofi_out, hafidatus_out)
     save_workspace("05_storyboard.json", sofi_out)
 
     # ══════════════════════════════════════════════════════

@@ -16,6 +16,7 @@ from run_office import (
     _compact_dimas_scenes,
     _compact_kevin_context,
     _compact_tara_input,
+    _normalize_storyboard,
     _escape_text_with_breath_breaks,
     _generate_voiceover_with_revisions,
     _rate_limit_wait_seconds,
@@ -891,6 +892,103 @@ class SceneTimingTests(unittest.TestCase):
         self.assertNotIn("word_timings", json.dumps(tara_input))
         self.assertNotIn("unneeded_duplicate", json.dumps(kevin_context))
         self.assertNotIn("scenes", kevin_context)
+
+    def test_normalize_storyboard_fills_defaults_trims_and_dedups_consecutive_motifs(self):
+        script = {
+            "scenes": [
+                {
+                    "scene_id": 1,
+                    "scene_role": "hook",
+                    "start_frame": 0,
+                    "duration_frames": 300,
+                    "audio_file": "voiceover.mp3",
+                },
+                {
+                    "scene_id": 2,
+                    "scene_role": "content",
+                    "start_frame": 300,
+                    "duration_frames": 320,
+                    "audio_file": "voiceover.mp3",
+                },
+                {
+                    "scene_id": 3,
+                    "scene_role": "content",
+                    "start_frame": 620,
+                    "duration_frames": 340,
+                    "audio_file": "voiceover.mp3",
+                },
+                {
+                    "scene_id": 4,
+                    "scene_role": "audience_cta",
+                    "start_frame": 960,
+                    "duration_frames": 240,
+                    "audio_file": "voiceover.mp3",
+                },
+            ]
+        }
+        raw_storyboard = {
+            "scenes_blueprint": [
+                {
+                    "scene_id": 1,
+                    "context_badge_text": "hook",
+                    "layout_template": "hero_center",
+                    "elements": {
+                        "card_layout": "hero_center",
+                        "lucide_icon": "Brain",
+                        "headline": "Kata " * 20,
+                        "tone": "unknown_tone",
+                    },
+                },
+                {
+                    "scene_id": 2,
+                    "context_badge_text": "MEKANISME",
+                    "elements": {
+                        "visual_motif": "process_flow",
+                        "lucide_icon": "Brain",
+                        "tone": "danger",
+                        "beats": [
+                            {"keyword": "sinyal", "effect": "punch"},
+                            {"keyword": "bad", "effect": "invalid_effect"},
+                        ],
+                    },
+                },
+                {
+                    "scene_id": 3,
+                    "context_badge_text": "PERBANDINGAN",
+                    "elements": {
+                        "visual_motif": "versus_cards",
+                        "split_items": [{"label": "Hanya Satu"}],
+                    },
+                },
+                {
+                    "scene_id": 4,
+                    "context_badge_text": "DISKUSI",
+                    "elements": {},
+                },
+            ]
+        }
+
+        normalized = _normalize_storyboard(raw_storyboard, script)
+        scenes = normalized["scenes_blueprint"]
+
+        self.assertEqual(len(scenes), 4)
+        self.assertEqual(scenes[0]["context_badge_text"], "")
+        self.assertEqual(scenes[0]["elements"]["visual_motif"], "process_flow")
+        self.assertEqual(scenes[0]["elements"]["tone"], "neutral")
+        self.assertLessEqual(len(scenes[0]["elements"]["headline"]), 64)
+
+        # Scene 2 must not repeat Scene 1 visual_motif or lucide_icon.
+        self.assertNotEqual(scenes[1]["elements"]["visual_motif"], scenes[0]["elements"]["visual_motif"])
+        self.assertNotEqual(scenes[1]["elements"]["lucide_icon"], scenes[0]["elements"]["lucide_icon"])
+        self.assertEqual(scenes[1]["elements"]["tone"], "danger")
+        self.assertEqual(scenes[1]["elements"]["beats"][1]["effect"], "stamp")
+
+        # Scene 3 invalid split_items falls back safely away from versus_cards.
+        self.assertNotEqual(scenes[2]["elements"]["visual_motif"], "versus_cards")
+        self.assertNotEqual(scenes[2]["elements"]["visual_motif"], scenes[1]["elements"]["visual_motif"])
+
+        # Scene 4 audience_cta defaults to cta_comment.
+        self.assertEqual(scenes[3]["elements"]["visual_motif"], "cta_comment")
 
     def test_spring_fps_sanitizer_defines_fps_in_every_call(self):
         source = """
