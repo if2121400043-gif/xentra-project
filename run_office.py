@@ -211,6 +211,86 @@ def load_workspace_json(filename):
         return json.load(f)
 
 
+def _normalize_remotion_design_system(data):
+    if not isinstance(data, dict):
+        raise ValueError("03_concept.json must contain a JSON object.")
+
+    design_system = data.get("design_system")
+    if not isinstance(design_system, dict):
+        design_system = {}
+    else:
+        design_system = dict(design_system)
+
+    defaults = {
+        "palette": {
+            "background": "#0B1120",
+            "surface": "#1E293B",
+            "primary_accent": "#38BDF8",
+            "secondary_accent": "#FACC15",
+            "stamp_red": "#EF4444",
+            "ink_dark": "#0F172A",
+            "text_primary": "#FFFFFF",
+            "text_muted": "#CBD5E1",
+        },
+        "typography": {
+            "heading_font": "Plus Jakarta Sans",
+            "body_font": "Inter",
+        },
+        "visual_2_5d_rules": {
+            "parallax_depths": {
+                "background": 0.25,
+                "midground": 0.65,
+                "foreground": 1.0,
+            },
+        },
+    }
+
+    normalized = {}
+    for section in ("palette", "typography"):
+        values = dict(defaults[section])
+        for source in (data.get(section), design_system.get(section)):
+            if isinstance(source, dict):
+                values.update({
+                    key: value
+                    for key, value in source.items()
+                    if value is not None
+                })
+        normalized[section] = values
+
+    visual_rules = dict(defaults["visual_2_5d_rules"])
+    root_visual_rules = data.get("visual_2_5d_rules")
+    nested_visual_rules = design_system.get("visual_2_5d_rules")
+    for source in (root_visual_rules, nested_visual_rules):
+        if isinstance(source, dict):
+            visual_rules.update({
+                key: value
+                for key, value in source.items()
+                if key != "parallax_depths" and value is not None
+            })
+
+    parallax_depths = dict(
+        defaults["visual_2_5d_rules"]["parallax_depths"]
+    )
+    for source in (root_visual_rules, nested_visual_rules):
+        if isinstance(source, dict):
+            source_depths = source.get("parallax_depths")
+            if isinstance(source_depths, dict):
+                for key in parallax_depths:
+                    value = source_depths.get(key)
+                    if isinstance(value, (int, float)) and not isinstance(
+                        value, bool
+                    ):
+                        parallax_depths[key] = value
+    visual_rules["parallax_depths"] = parallax_depths
+    normalized["visual_2_5d_rules"] = visual_rules
+
+    result = dict(data)
+    result.update(normalized)
+    design_system.update(normalized)
+    result["design_system"] = design_system
+    return result
+
+
 def _sync_remotion_json_assets():
     source_dir = os.path.join(REMOTION_DIR, "src")
     os.makedirs(source_dir, exist_ok=True)
@@ -221,7 +301,19 @@ def _sync_remotion_json_assets():
                 f"Required production JSON is missing: {source_path}"
             )
         destination_path = os.path.join(source_dir, destination_name)
-        shutil.copy2(source_path, destination_path)
+        if workspace_name == "03_concept.json":
+            with open(source_path, "r", encoding="utf-8") as source_file:
+                design_data = json.load(source_file)
+            normalized_data = _normalize_remotion_design_system(design_data)
+            with open(destination_path, "w", encoding="utf-8") as target_file:
+                json.dump(
+                    normalized_data,
+                    target_file,
+                    indent=2,
+                    ensure_ascii=False,
+                )
+        else:
+            shutil.copy2(source_path, destination_path)
         print(
             f"[📄] JSON produksi disinkronkan: "
             f"{workspace_name} -> src/{destination_name}"
@@ -1643,6 +1735,63 @@ def _validate_remotion_visual_engine(tsx_code):
                 f"{module_path}."
             )
 
+    json_import_pattern = re.compile(
+        r"""import\s+(?P<name>[A-Za-z_$][\w$]*)\s+from\s*"""
+        r"""(?P<quote>['"])[^'"]*(?:designSystem|scriptData|"""
+        r"""scenesBlueprint|soundDesign|03_concept|04_script|"""
+        r"""05_storyboard|06_sound_design)\.json(?P=quote)"""
+    )
+    json_imports = list(json_import_pattern.finditer(tsx_code))
+    code_without_json_imports = json_import_pattern.sub("", tsx_code)
+    json_data_names = {
+        match.group("name")
+        for match in json_imports
+    }
+    binding_pattern = re.compile(
+        r"\b(?:const|let|var)\s+(?P<name>[A-Za-z_$][\w$]*)"
+        r"\s*(?::[^=\n]+)?=\s*(?P<value>[^;\n]+)"
+    )
+    while True:
+        added_names = {
+            binding.group("name")
+            for binding in binding_pattern.finditer(code_without_json_imports)
+            if re.search(r"\?\?\s*\{\s*\}\s*$", binding.group("value"))
+            if any(
+                re.match(
+                    rf"\s*\(?\s*{re.escape(data_name)}"
+                    rf"(?:\?\.|\s*\?\?)",
+                    binding.group("value"),
+                )
+                for data_name in json_data_names
+            )
+        }
+        added_names.difference_update(json_data_names)
+        if not added_names:
+            break
+        json_data_names.update(added_names)
+
+    for data_name in json_data_names:
+        if re.search(
+            rf"\b{re.escape(data_name)}\s*(?:\.|\[)",
+            code_without_json_imports,
+        ):
+            raise RuntimeError(
+                f"MainVideo.tsx must use optional chaining for JSON "
+                f"property reads from {data_name}."
+            )
+        for access in re.finditer(
+            rf"\b{re.escape(data_name)}(?:\?\.[A-Za-z_$][\w$]*)+",
+            code_without_json_imports,
+        ):
+            fallback = code_without_json_imports[
+                access.end():access.end() + 200
+            ]
+            if not re.search(r"\?\?|\|\|", fallback):
+                raise RuntimeError(
+                    f"MainVideo.tsx must provide a fallback for JSON "
+                    f"property reads from {data_name}."
+                )
+
     forbidden_visual_text = re.search(
         r"\b(?:layer_composition|midground_layer|visual_direction)\b"
         r"|kedalaman\s*0\.75x",
@@ -1730,23 +1879,47 @@ interface SceneSoundEvents {
   events: SoundEvent[];
 }
 
-const SCENES = (scriptData.scenes ?? []) as Scene[];
-const STORYBOARD = (storyboardData.scenes_blueprint ?? []) as StoryboardScene[];
-const SFX_BY_SCENE = (soundDesignData.scene_sfx_events ??
-  []) as SceneSoundEvents[];
+const CONCEPT_DATA: Record<string, any> = conceptData ?? {};
+const DESIGN_SYSTEM: Record<string, any> =
+  CONCEPT_DATA?.design_system ?? CONCEPT_DATA ?? {};
+const SCRIPT_DATA: Record<string, any> = scriptData ?? {};
+const STORYBOARD_DATA: Record<string, any> = storyboardData ?? {};
+const SOUND_DESIGN_DATA: Record<string, any> = soundDesignData ?? {};
+const RAW_SCENES: unknown[] = SCRIPT_DATA?.scenes ?? [];
+const SCENES = (Array.isArray(RAW_SCENES) ? RAW_SCENES : []).filter(
+  (scene): scene is Scene => typeof scene === 'object' && scene !== null,
+);
+const RAW_STORYBOARD = STORYBOARD_DATA?.scenes_blueprint ?? [];
+const STORYBOARD = (Array.isArray(RAW_STORYBOARD)
+  ? RAW_STORYBOARD
+  : []) as StoryboardScene[];
+const RAW_SOUND_EVENTS = SOUND_DESIGN_DATA?.scene_sfx_events ?? [];
+const SFX_BY_SCENE = (Array.isArray(RAW_SOUND_EVENTS)
+  ? RAW_SOUND_EVENTS
+  : []) as SceneSoundEvents[];
 const TOPIC =
-  conceptData.concept?.angle_title || 'Xentra Project • Cerita Sains';
-const ACCENT = conceptData.design_system?.palette?.primary_accent;
+  CONCEPT_DATA?.concept?.angle_title ?? 'Xentra Project • Cerita Sains';
+const ACCENT =
+  DESIGN_SYSTEM?.palette?.primary_accent ?? '#38BDF8';
 
-const toKaraokeWordTimings = (scene: Scene): KaraokeWordTiming[] =>
-  (scene.word_timings ?? []).map((timing) => ({
-    text: timing.text,
-    word: timing.word,
-    startFrame: timing.start_frame,
-    endFrame: timing.end_frame,
-    highlightKeyword: timing.highlight_keyword ?? scene.highlight_keyword,
-    isKeyword: timing.is_keyword,
-  }));
+const toKaraokeWordTimings = (
+  scene: Scene | null | undefined,
+): KaraokeWordTiming[] =>
+  (Array.isArray(scene?.word_timings) ? scene.word_timings : [])
+    .filter(
+      (timing) =>
+        typeof timing?.start_frame === 'number' &&
+        typeof timing?.end_frame === 'number',
+    )
+    .map((timing) => ({
+      text: timing?.text ?? timing?.word ?? '',
+      word: timing?.word ?? timing?.text ?? '',
+      startFrame: timing?.start_frame ?? 0,
+      endFrame: timing?.end_frame ?? 1,
+      highlightKeyword:
+        timing?.highlight_keyword ?? scene?.highlight_keyword ?? false,
+      isKeyword: timing?.is_keyword ?? false,
+    }));
 
 export const MainVideo: React.FC = () => (
   <AbsoluteFill
@@ -1759,19 +1932,26 @@ export const MainVideo: React.FC = () => (
     <Audio src={staticFile('voiceover.mp3')} />
     {SCENES.map((scene, sceneIndex) => {
       const blueprint = STORYBOARD.find(
-        (item) => item.scene_id === scene.scene_id,
+        (item) => item?.scene_id === scene?.scene_id,
       );
-      const events =
-        SFX_BY_SCENE.find((entry) => entry.scene_id === scene.scene_id)
-          ?.events ?? [];
+      const sceneSound = SFX_BY_SCENE.find(
+        (entry) => entry?.scene_id === scene?.scene_id,
+      );
+      const events = Array.isArray(sceneSound?.events)
+        ? sceneSound.events
+        : [];
       const wordTimings = toKaraokeWordTimings(scene);
+      const sceneId = scene?.scene_id ?? sceneIndex + 1;
+      const sceneStart = scene?.start_frame ?? 0;
+      const sceneDuration = Math.max(1, scene?.duration_frames ?? 1);
+      const sceneRole = scene?.scene_role ?? 'Scene';
 
       return (
         <Sequence
-          key={scene.scene_id}
-          from={scene.start_frame}
-          durationInFrames={Math.max(1, scene.duration_frames)}
-          name={`Scene ${scene.scene_id}: ${scene.scene_role}`}
+          key={sceneId}
+          from={sceneStart}
+          durationInFrames={sceneDuration}
+          name={`Scene ${sceneId}: ${sceneRole}`}
         >
           <AbsoluteFill style={{ overflow: 'hidden' }}>
             <Backdrop25D accent={ACCENT} />
@@ -1786,22 +1966,22 @@ export const MainVideo: React.FC = () => (
           {events
             .filter(
               (event) =>
-                event.offset_frame >= 0 &&
-                event.offset_frame < scene.duration_frames,
+                (event?.offset_frame ?? -1) >= 0 &&
+                (event?.offset_frame ?? -1) < sceneDuration,
             )
             .map((event, eventIndex) => (
               <Sequence
-                key={`${scene.scene_id}-${eventIndex}`}
-                from={event.offset_frame}
+                key={`${sceneId}-${eventIndex}`}
+                from={event?.offset_frame ?? 0}
                 durationInFrames={Math.max(
                   1,
-                  scene.duration_frames - event.offset_frame,
+                  sceneDuration - (event?.offset_frame ?? 0),
                 )}
-                name={`${event.sfx_file} scene ${scene.scene_id}`}
+                name={`${event?.sfx_file ?? 'sfx'} scene ${sceneId}`}
               >
                 <Audio
-                  src={staticFile(event.sfx_file)}
-                  volume={event.volume}
+                  src={staticFile(event?.sfx_file ?? 'sfx/pop.wav')}
+                  volume={event?.volume ?? 1}
                 />
               </Sequence>
             ))}
@@ -1850,6 +2030,10 @@ def _repair_remotion_visual_engine(tsx_code, target_tsx):
             "menampilkan teks deskripsi storyboard mentah. Pertahankan "
             "`export const MainVideo: React.FC` dan pulangkan JSON QC dengan "
             "`clean_tsx_code` berisi TSX lengkap.\n"
+            "Setiap pembacaan dari JSON konsep, script, storyboard, atau "
+            "sound design wajib memakai optional chaining (`?.`) dan "
+            "fallback (`??`) agar aman ketika root atau sub-key tidak ada. "
+            "Jangan mengakses properti JSON dengan chained dot tanpa guard.\n"
             f"Daftar source Remotion:\n{source_files}\n"
             f"Alasan validasi gagal: {validation_error_message}\n"
             f"Kode MainVideo saat ini:\n{tsx_code}",
@@ -1965,6 +2149,9 @@ def _typecheck_remotion_project():
             "`end_frame`) menjadi `KaraokeWordTiming[]` (`text?`/`word?`, "
             "`startFrame`, `endFrame`, `highlightKeyword?`, `isKeyword?`) "
             "sebelum mengirim prop `wordTimings`; "
+            "setiap pembacaan JSON konsep, script, storyboard, dan sound "
+            "design wajib menggunakan `?.` serta fallback `??` untuk root "
+            "dan sub-key yang mungkin tidak ada; "
             "jangan hapus, ganti dengan teks mentah, atau mengarang modul "
             "lain. Jangan render field deskripsi Sofi seperti "
             "`layer_composition`, `visual_direction`, `midground_layer`, "
@@ -2332,6 +2519,11 @@ def start_production(topic):
             "`mascot_expression`, dan `camera_motion`; jangan menulis SVG "
             "mentah. Audio voiceover harus satu kali memakai "
             "`<Audio src={staticFile('voiceover.mp3')} />`.\n"
+            "Setiap pembacaan JSON `designSystem`, `scriptData`, "
+            "`scenesBlueprint`, dan `soundDesign` wajib memakai optional "
+            "chaining (`?.`) dan nullish fallback (`??`) untuk setiap root "
+            "serta sub-key yang mungkin tidak tersedia. Jangan memakai "
+            "akses properti chained-dot tanpa guard/fallback.\n"
             "Dilarang merender `layer_composition`, `visual_direction`, "
             "`background_layer`, `midground_layer`, `foreground_layer`, "
             "atau teks `kedalaman 0.75x`; pakai hanya properti visual "

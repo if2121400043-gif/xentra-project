@@ -805,6 +805,32 @@ const Visual = () => (
         with self.assertRaisesRegex(RuntimeError, "raw storyboard description"):
             _validate_remotion_visual_engine(source + "// visual_direction\n")
 
+    def test_visual_engine_validator_rejects_unguarded_json_property_access(self):
+        source = """import { Backdrop25D } from './components/Backdrop25D';
+import { TopProgressHeader } from './components/TopProgressHeader';
+import { SceneStageCard } from './components/SceneStageCard';
+import { KaraokeSubtitle } from './components/KaraokeSubtitle';
+import designSystem from './designSystem.json';
+const depth = designSystem.visual_2_5d_rules.parallax_depths;
+const Visual = () => (
+  <>
+    <Backdrop25D />
+    <TopProgressHeader />
+    <SceneStageCard />
+    <KaraokeSubtitle />
+  </>
+);
+"""
+
+        with self.assertRaisesRegex(RuntimeError, "optional chaining"):
+            _validate_remotion_visual_engine(source)
+
+        safe_source = source.replace(
+            "designSystem.visual_2_5d_rules.parallax_depths;",
+            "designSystem?.visual_2_5d_rules?.parallax_depths ?? {};",
+        )
+        _validate_remotion_visual_engine(safe_source)
+
     def test_visual_engine_repair_falls_back_to_canonical_template_after_bima(self):
         source_file = mock_open()
         with (
@@ -969,7 +995,19 @@ const sfx = staticFile('sfx/missing.wav');
             os.makedirs(source_dir)
             os.makedirs(workspace_dir)
             expected = {
-                "designSystem.json": {"design_system": {"accent": "#f00"}},
+                "designSystem.json": {
+                    "palette": {"secondary_accent": "#0f0"},
+                    "typography": {"body_font": "Test Sans"},
+                    "visual_2_5d_rules": {
+                        "parallax_depths": {"background": 0.4},
+                    },
+                    "design_system": {
+                        "palette": {"primary_accent": "#f00"},
+                        "visual_2_5d_rules": {
+                            "parallax_depths": {"midground": 0.7},
+                        },
+                    },
+                },
                 "scriptData.json": {"scenes": [{"scene_id": 1}]},
                 "scenesBlueprint.json": {"scenes_blueprint": [{"scene_id": 1}]},
                 "soundDesign.json": {"scene_sfx_events": []},
@@ -994,12 +1032,51 @@ const sfx = staticFile('sfx/missing.wav');
             ):
                 _sync_remotion_json_assets()
 
-            for destination_name, expected_data in expected.items():
+            for destination_name in (
+                "scriptData.json",
+                "scenesBlueprint.json",
+                "soundDesign.json",
+            ):
                 with open(
                     os.path.join(source_dir, destination_name),
                     encoding="utf-8",
                 ) as target_file:
-                    self.assertEqual(json.load(target_file), expected_data)
+                    self.assertEqual(
+                        json.load(target_file),
+                        expected[destination_name],
+                    )
+
+            with open(
+                os.path.join(source_dir, "designSystem.json"),
+                encoding="utf-8",
+            ) as target_file:
+                design_data = json.load(target_file)
+
+            for section in ("palette", "typography", "visual_2_5d_rules"):
+                self.assertEqual(
+                    design_data[section],
+                    design_data["design_system"][section],
+                )
+            self.assertEqual(
+                design_data["palette"]["primary_accent"],
+                "#f00",
+            )
+            self.assertEqual(
+                design_data["visual_2_5d_rules"]["parallax_depths"],
+                {
+                    "background": 0.4,
+                    "midground": 0.7,
+                    "foreground": 1.0,
+                },
+            )
+            self.assertEqual(
+                design_data["typography"]["body_font"],
+                "Test Sans",
+            )
+            self.assertIn(
+                "heading_font",
+                design_data["design_system"]["typography"],
+            )
 
     def test_missing_local_json_imports_use_workspace_paths_or_typed_fallbacks(self):
         with tempfile.TemporaryDirectory() as temp_dir:
