@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ArrowDown,
   ArrowRight,
   Ban,
   CheckCircle,
@@ -83,7 +84,7 @@ export const BigNumberMotif: React.FC<{ ctx: MotifRenderContext }> = ({
         flex: 1,
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'space-between',
+        justifyContent: 'space-evenly',
         gap: 24,
       }}
     >
@@ -337,7 +338,7 @@ export const MythVsFactMotif: React.FC<{ ctx: MotifRenderContext }> = ({
         flex: 1,
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'space-between',
+        justifyContent: 'center',
         gap: 24,
       }}
     >
@@ -410,6 +411,32 @@ export const MythVsFactMotif: React.FC<{ ctx: MotifRenderContext }> = ({
               backgroundColor: ctx.palette.stamp_red,
             }}
           />
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+        }}
+      >
+        <div
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: '50%',
+            border: `3px solid ${
+              swapProgress > 0.3 ? ctx.positiveColor : ctx.palette.text_muted
+            }`,
+            backgroundColor: hexToRgba(ctx.palette.surface, 0.92),
+            color:
+              swapProgress > 0.3 ? ctx.positiveColor : ctx.palette.text_muted,
+            display: 'grid',
+            placeItems: 'center',
+            transform: `scale(${0.92 + swapProgress * 0.12})`,
+          }}
+        >
+          <ArrowDown size={28} strokeWidth={2.8} />
         </div>
       </div>
 
@@ -855,8 +882,8 @@ export const ListRevealMotif: React.FC<{ ctx: MotifRenderContext }> = ({
         flex: 1,
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'space-between',
-        gap: 22,
+        justifyContent: 'center',
+        gap: 32,
       }}
     >
       <StageHeadline

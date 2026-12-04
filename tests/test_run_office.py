@@ -1119,6 +1119,65 @@ class SceneTimingTests(unittest.TestCase):
         self.assertIn("tanda tanya", joined)
         self.assertIn("LINT WARNING", stdout.getvalue())
 
+    def test_cross_topic_fixtures_pass_normalize_snap_and_lint_cleanly(self):
+        fixtures_dir = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "fixtures"
+        )
+        fixture_files = sorted(
+            f for f in os.listdir(fixtures_dir) if f.endswith(".json")
+        )
+        self.assertGreaterEqual(len(fixture_files), 4)
+
+        seen_motifs = set()
+        seen_primary_accents = set()
+        for filename in fixture_files:
+            with self.subTest(fixture=filename):
+                with open(
+                    os.path.join(fixtures_dir, filename), encoding="utf-8"
+                ) as fh:
+                    bundle = json.load(fh)
+
+                palette = bundle["design_system"]["design_system"]["palette"]
+                seen_primary_accents.add(palette["primary_accent"])
+                normalized = _normalize_storyboard(
+                    bundle["storyboard"], bundle["script"]
+                )
+                snapped = _snap_storyboard_to_word_timings(
+                    normalized, bundle["script"]
+                )
+                warnings = _lint_script(
+                    bundle["script"], bundle["research"], snapped
+                )
+                self.assertEqual(warnings, [], msg=f"{filename}: {warnings}")
+
+                motifs = [
+                    bp["elements"]["visual_motif"]
+                    for bp in snapped["scenes_blueprint"]
+                ]
+                icons = [
+                    bp["elements"]["lucide_icon"]
+                    for bp in snapped["scenes_blueprint"]
+                ]
+                seen_motifs.update(motifs)
+                for idx in range(1, len(motifs)):
+                    self.assertNotEqual(motifs[idx], motifs[idx - 1])
+                    self.assertNotEqual(icons[idx], icons[idx - 1])
+
+        self.assertEqual(len(seen_primary_accents), 4)
+        self.assertEqual(
+            seen_motifs,
+            {
+                "big_number",
+                "versus_cards",
+                "myth_vs_fact",
+                "process_flow",
+                "signal_wave",
+                "dot_map",
+                "list_reveal",
+                "cta_comment",
+            },
+        )
+
     def test_spring_fps_sanitizer_defines_fps_in_every_call(self):
         source = """
 const Existing = () => spring({ frame, fps, config: { damping: 12 } });
@@ -1296,20 +1355,29 @@ const voiceoverB = staticFile("/audio/voiceover.mp3");
 const sfx = staticFile('sfx/missing.wav');
 """
 
-        with redirect_stdout(StringIO()):
-            sanitized = _sanitize_remotion_tsx(source)
+        with tempfile.TemporaryDirectory() as temp_remotion_dir:
+            public_dir = os.path.join(temp_remotion_dir, "public")
+            sfx_dir = os.path.join(public_dir, "sfx")
+            os.makedirs(sfx_dir)
+            for rel_path in ("voiceover.mp3", "sfx/pop.wav"):
+                with open(os.path.join(public_dir, rel_path), "wb") as handle:
+                    handle.write(b"dummy")
 
-        self.assertEqual(sanitized.count("staticFile('voiceover.mp3')"), 2)
-        self.assertIn("staticFile('sfx/pop.wav')", sanitized)
-        for asset_path in (
-            "voiceover.mp3",
-            "sfx/pop.wav",
-        ):
-            self.assertTrue(
-                os.path.isfile(
-                    os.path.join(REMOTION_DIR, "public", asset_path)
+            with (
+                patch("run_office.REMOTION_DIR", temp_remotion_dir),
+                redirect_stdout(StringIO()),
+            ):
+                sanitized = _sanitize_remotion_tsx(source)
+
+            self.assertEqual(sanitized.count("staticFile('voiceover.mp3')"), 2)
+            self.assertIn("staticFile('sfx/pop.wav')", sanitized)
+            for asset_path in (
+                "voiceover.mp3",
+                "sfx/pop.wav",
+            ):
+                self.assertTrue(
+                    os.path.isfile(os.path.join(public_dir, asset_path))
                 )
-            )
 
     def test_workspace_sfx_references_are_replaced_with_existing_files(self):
         with tempfile.TemporaryDirectory() as work_dir:
@@ -1631,21 +1699,49 @@ import { tone as paletteTone } from './not-created-2.json';
             stderr="src/MainVideo.tsx(1,1): error TS2322",
         )
         success = SimpleNamespace(returncode=0, stdout="", stderr="")
-        with (
-            patch("builtins.open", source_file),
-            patch("run_office._sanitize_workspace_public_asset_references"),
-            patch("run_office._sync_remotion_json_assets"),
-            patch("run_office._validate_remotion_visual_engine"),
-            patch(
-                "run_office.subprocess.run",
-                side_effect=[failure, failure, failure, success],
-            ) as run,
-            patch(
-                "run_office.run_employee",
-                return_value={"clean_tsx_code": "const MainVideo = () => null;"},
-            ) as bima,
-        ):
-            _typecheck_remotion_project()
+        with tempfile.TemporaryDirectory() as temp_remotion_dir:
+            src_dir = os.path.join(temp_remotion_dir, "src")
+            components_dir = os.path.join(src_dir, "components")
+            public_dir = os.path.join(temp_remotion_dir, "public")
+            sfx_dir = os.path.join(public_dir, "sfx")
+            os.makedirs(components_dir)
+            os.makedirs(sfx_dir)
+            for comp_name in (
+                "Backdrop25D.tsx",
+                "TopProgressHeader.tsx",
+                "SceneStageCard.tsx",
+                "KaraokeSubtitle.tsx",
+            ):
+                with open(os.path.join(components_dir, comp_name), "w", encoding="utf-8") as handle:
+                    handle.write("export {};\n")
+            for json_name in (
+                "designSystem.json",
+                "scriptData.json",
+                "scenesBlueprint.json",
+                "soundDesign.json",
+            ):
+                with open(os.path.join(src_dir, json_name), "w", encoding="utf-8") as handle:
+                    handle.write("{}\n")
+            for rel_path in ("voiceover.mp3", "sfx/pop.wav", "sfx/whoosh.wav"):
+                with open(os.path.join(public_dir, rel_path), "wb") as handle:
+                    handle.write(b"dummy")
+
+            with (
+                patch("run_office.REMOTION_DIR", temp_remotion_dir),
+                patch("builtins.open", source_file),
+                patch("run_office._sanitize_workspace_public_asset_references"),
+                patch("run_office._sync_remotion_json_assets"),
+                patch("run_office._validate_remotion_visual_engine"),
+                patch(
+                    "run_office.subprocess.run",
+                    side_effect=[failure, failure, failure, success],
+                ) as run,
+                patch(
+                    "run_office.run_employee",
+                    return_value={"clean_tsx_code": "const MainVideo = () => null;"},
+                ) as bima,
+            ):
+                _typecheck_remotion_project()
 
         self.assertEqual(run.call_count, 4)
         self.assertEqual(bima.call_count, 2)

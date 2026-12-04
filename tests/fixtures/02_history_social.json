@@ -1,0 +1,249 @@
+{
+  "topic": "Bagaimana Jalur Rempah Mengubah Peta Perdagangan Nusantara",
+  "research": {
+    "research_summary": {
+      "core_insight": "Perdagangan pala, cengkih, dan lada Nusantara abad ke-15 hingga ke-17 menghubungkan pelabuhan Asia dan Eropa sebelum jalur darat dikuasai monopolis.",
+      "verified_facts": [
+        {
+          "fact": "Pulau Banda tercatat secara historis sebagai satu-satunya penghasil pala dunia pada abad ke-16.",
+          "claim_confidence": "kuat",
+          "safe_wording": "Kepulauan Banda dikenal secara historis sebagai sumber utama pala dunia abad ke-16."
+        },
+        {
+          "fact": "Cengkih asli Maluku utara dihargai sangat tinggi di pasar Eropa era perdagangan laut.",
+          "claim_confidence": "kuat",
+          "safe_wording": "Cengkih dari Maluku utara memiliki nilai niaga sangat tinggi di jaringan dagang global."
+        },
+        {
+          "fact": "Armada dagang lintas samudra melewati lebih dari 3 benua dari Maluku menuju pelabuhan Mediterania.",
+          "claim_confidence": "sedang",
+          "safe_wording": "Rantai distribusi rempah menjangkau 3 benua melalui estafet pelabuhan Asia, Timur Tengah, dan Eropa."
+        }
+      ],
+      "concrete_metrics_or_examples": [
+        { "label": "Cakupan Benua", "value": "3 Benua", "context": "Asia, Afrika/Timur Tengah, dan Eropa.", "claim_confidence": "kuat", "safe_wording": "Menghubungkan jalur dagang lintas 3 benua." },
+        { "label": "Rasio Konsentrasi Sumber Pala", "value": "90%", "context": "Mayoritas pasokan pala awal dunia berasal dari Kepulauan Banda.", "claim_confidence": "sedang", "safe_wording": "Dominasi pasokan awal dari Kepulauan Banda." }
+      ]
+    }
+  },
+  "design_system": {
+    "concept": {
+      "angle_title": "Bagaimana Jalur Rempah Mengubah Peta Perdagangan Nusantara"
+    },
+    "design_system": {
+      "palette": {
+        "background": "#0E1718",
+        "surface": "#1B2C30",
+        "primary_accent": "#2DD4BF",
+        "secondary_accent": "#F59E0B",
+        "stamp_red": "#E11D48",
+        "ink_dark": "#0F172A",
+        "text_primary": "#FFFFFF",
+        "text_muted": "#CCFBF1"
+      },
+      "typography": { "heading_font": "Plus Jakarta Sans", "body_font": "Inter" }
+    }
+  },
+  "script": {
+    "total_frames": 6660,
+    "audio_sync_mode": "azure_bookmark_word_boundaries",
+    "full_tts_script": "Mengapa sebutir pala dari timur Indonesia dulu sanggup memicu pelayaran keliling dunia? Jalur Rempah Nusantara menyambungkan jaringan dagang lintas 3 benua berabad silam. Banyak yang mengira rempah hanya bumbu dapur, padahal komoditas ini jadi penggerak geopolitik maritim. Sekitar 90 persen pasokan awal pala berpusat di Kepulauan Banda sebelum tersebar luas. Pelabuhan Malaka, Banten, dan Makassar tumbuh menjadi pusat pertukaran budaya dan bahasa. Menurutmu warisan jalur rempah mana yang masih terasa di kotamu sekarang?",
+    "scenes": [
+      {
+        "scene_id": 1,
+        "scene_role": "hook",
+        "start_frame": 0,
+        "duration_frames": 1080,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "SEBUTIR PALA PEMICU DUNIA",
+        "on_screen_subtext": "Jaringan Dagang Maritim Nusantara",
+        "highlight_keyword": "pelayaran",
+        "word_timings": [
+          { "word": "Mengapa", "start_frame": 0, "end_frame": 160 },
+          { "word": "pala", "start_frame": 160, "end_frame": 340 },
+          { "word": "memicu", "start_frame": 340, "end_frame": 560 },
+          { "word": "pelayaran", "start_frame": 560, "end_frame": 820 },
+          { "word": "dunia?", "start_frame": 820, "end_frame": 1080 }
+        ]
+      },
+      {
+        "scene_id": 2,
+        "scene_role": "content",
+        "start_frame": 1080,
+        "duration_frames": 1140,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "KONEKSI TIGA BENUA",
+        "on_screen_subtext": "Estafet Pelabuhan Asia Hingga Eropa",
+        "highlight_keyword": "benua",
+        "word_timings": [
+          { "word": "Jalur", "start_frame": 0, "end_frame": 200 },
+          { "word": "lintas", "start_frame": 200, "end_frame": 420 },
+          { "word": "3", "start_frame": 420, "end_frame": 620 },
+          { "word": "benua", "start_frame": 620, "end_frame": 860 },
+          { "word": "silam.", "start_frame": 860, "end_frame": 1140 }
+        ]
+      },
+      {
+        "scene_id": 3,
+        "scene_role": "content",
+        "start_frame": 2220,
+        "duration_frames": 1140,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "KONSENTRASI SUMBER PALA",
+        "on_screen_subtext": "90% Pasokan Awal Di Kepulauan Banda",
+        "highlight_keyword": "90",
+        "word_timings": [
+          { "word": "Sekitar", "start_frame": 0, "end_frame": 220 },
+          { "word": "90", "start_frame": 220, "end_frame": 480 },
+          { "word": "persen", "start_frame": 480, "end_frame": 720 },
+          { "word": "di", "start_frame": 720, "end_frame": 880 },
+          { "word": "Banda.", "start_frame": 880, "end_frame": 1140 }
+        ]
+      },
+      {
+        "scene_id": 4,
+        "scene_role": "content",
+        "start_frame": 3360,
+        "duration_frames": 1140,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "DUA ARAH EKONOMI MARITIM",
+        "on_screen_subtext": "Pertukaran Komoditas dan Bahasa Lokal",
+        "highlight_keyword": "pusat",
+        "word_timings": [
+          { "word": "Pelabuhan", "start_frame": 0, "end_frame": 240 },
+          { "word": "tumbuh", "start_frame": 240, "end_frame": 480 },
+          { "word": "menjadi", "start_frame": 480, "end_frame": 680 },
+          { "word": "pusat", "start_frame": 680, "end_frame": 920 },
+          { "word": "budaya.", "start_frame": 920, "end_frame": 1140 }
+        ]
+      },
+      {
+        "scene_id": 5,
+        "scene_role": "content",
+        "start_frame": 4500,
+        "duration_frames": 1080,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "WARISAN JARINGAN PELABUHAN",
+        "on_screen_subtext": "Tiga Dampak Bagi Masyarakat Pesisir",
+        "highlight_keyword": "budaya",
+        "word_timings": [
+          { "word": "Pertukaran", "start_frame": 0, "end_frame": 240 },
+          { "word": "ilmu,", "start_frame": 240, "end_frame": 460 },
+          { "word": "budaya", "start_frame": 460, "end_frame": 720 },
+          { "word": "serta", "start_frame": 720, "end_frame": 900 },
+          { "word": "kuliner.", "start_frame": 900, "end_frame": 1080 }
+        ]
+      },
+      {
+        "scene_id": 6,
+        "scene_role": "audience_cta",
+        "start_frame": 5580,
+        "duration_frames": 1080,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "JEJAK SEJARAH KOTA",
+        "on_screen_subtext": "Topik sejarah Nusantara apa yang perlu diulas?",
+        "highlight_keyword": "warisan",
+        "word_timings": [
+          { "word": "Warisan", "start_frame": 0, "end_frame": 320 },
+          { "word": "sejarah", "start_frame": 320, "end_frame": 660 },
+          { "word": "mana", "start_frame": 660, "end_frame": 860 },
+          { "word": "sekarang?", "start_frame": 860, "end_frame": 1080 }
+        ]
+      }
+    ]
+  },
+  "storyboard": {
+    "scenes_blueprint": [
+      {
+        "scene_id": 1,
+        "context_badge_text": "01 • JALUR REMPAH",
+        "animation_preset": { "camera_motion": "punch_zoom", "camera_shake_frame": 560 },
+        "elements": {
+          "visual_motif": "process_flow",
+          "tone": "neutral",
+          "lucide_icon": "Compass",
+          "headline": "SEBUTIR PALA PEMICU DUNIA",
+          "subtext": "Dari Maluku menuju pelabuhan perdagangan global",
+          "steps": ["Panen di Maluku", "Transit Malaka", "Ekspor Lintas Samudra"],
+          "beats": [{ "keyword": "pelayaran", "effect": "stamp" }]
+        }
+      },
+      {
+        "scene_id": 2,
+        "context_badge_text": "02 • JANGKAUAN GEOGRAFIS",
+        "animation_preset": { "camera_motion": "slow_zoom_in" },
+        "elements": {
+          "visual_motif": "big_number",
+          "tone": "info",
+          "lucide_icon": "Globe",
+          "headline": "MENEMBUS TIGA BENUA",
+          "subtext": "Perahu layar mengandalkan angin muson tahunan",
+          "highlight_stat": "3 Benua",
+          "beats": [{ "keyword": "3", "effect": "counter" }, { "keyword": "benua", "effect": "punch" }]
+        }
+      },
+      {
+        "scene_id": 3,
+        "context_badge_text": "03 • PROPORSI PASOKAN",
+        "animation_preset": { "camera_motion": "gentle_pan_right" },
+        "elements": {
+          "visual_motif": "dot_map",
+          "tone": "neutral",
+          "lucide_icon": "MapPin",
+          "headline": "TERPUSAT DI BANDA",
+          "subtext": "Sebaran produksi awal sangat terkonsentrasi",
+          "highlight_stat": "90%",
+          "beats": [{ "keyword": "90", "effect": "counter" }]
+        }
+      },
+      {
+        "scene_id": 4,
+        "context_badge_text": "04 • PERBANDINGAN",
+        "animation_preset": { "camera_motion": "gentle_pan_left" },
+        "elements": {
+          "visual_motif": "versus_cards",
+          "tone": "info",
+          "lucide_icon": "Landmark",
+          "headline": "DAGANG BEBAS VS MONOPOLI",
+          "subtext": "Pergeseran sistem niaga di abad ke-17",
+          "split_items": [
+            { "label": "ERA TERBUKA", "text": "Banyak pedagang lokal dan mancanegara bertransaksi setara." },
+            { "label": "ERA MONOPOLI", "text": "Harga dan rute dikendalikan ketat oleh kongsi bersenjata." }
+          ],
+          "beats": [{ "keyword": "pusat", "effect": "swap" }]
+        }
+      },
+      {
+        "scene_id": 5,
+        "context_badge_text": "05 • TIGA WARISAN",
+        "animation_preset": { "camera_motion": "slow_zoom_in" },
+        "elements": {
+          "visual_motif": "list_reveal",
+          "tone": "positive",
+          "lucide_icon": "ScrollText",
+          "headline": "DAMPAK SOSIAL BUDAYA",
+          "subtext": "Pertemuan bangsa melahirkan kosakata dan kuliner baru",
+          "list_items": ["Kosakata serapan pelabuhan", "Kuliner berbasis rempah", "Arsitektur kota tua pesisir"],
+          "beats": [{ "keyword": "budaya", "effect": "highlight" }]
+        }
+      },
+      {
+        "scene_id": 6,
+        "context_badge_text": "06 • SUARA PENONTON",
+        "animation_preset": { "camera_motion": "slow_zoom_in" },
+        "elements": {
+          "visual_motif": "cta_comment",
+          "tone": "neutral",
+          "lucide_icon": "MessageSquare",
+          "headline": "Bagian Sejarah Mana Lagi?",
+          "subtext": "Ceritakan jejak maritim di daerahmu!",
+          "beats": [{ "keyword": "warisan", "effect": "highlight" }]
+        }
+      }
+    ]
+  },
+  "sound_design": {
+    "audio_mix_policy": { "voiceover_volume": 1.0, "default_sfx_volume": 0.25 },
+    "scene_sfx_events": []
+  }
+}

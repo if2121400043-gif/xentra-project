@@ -1,0 +1,249 @@
+{
+  "topic": "Prosedur Hukum Penggunaan Alat Sadap Resmi Menurut Keterangan Lembaga Terkait",
+  "research": {
+    "research_summary": {
+      "core_insight": "Penggunaan perangkat penyadapan oleh penegak hukum maupun lembaga pengawas diatur melalui syarat penyidikan, audit internal, serta uji pembuktian di pengadilan.",
+      "verified_facts": [
+        {
+          "fact": "Menurut keterangan resmi penyidik kepolisian, operasi penyadapan pro justitia mensyaratkan surat perintah penyidikan dan pelaporan prosedural.",
+          "claim_confidence": "kuat",
+          "safe_wording": "Penyidik menekankan adanya syarat administratif dan surat perintah dalam penggunaan alat intersepsi."
+        },
+        {
+          "fact": "Pihak kuasa hukum terdakwa pada perkara sejenis kerap meminta audit forensik independen guna menjamin asas praduga tak bersalah.",
+          "claim_confidence": "kuat",
+          "safe_wording": "Tim penasihat hukum menilai bukti digital harus diuji terbuka di persidangan."
+        },
+        {
+          "fact": "Pengamat tata kelola keamanan siber mengusulkan adanya pengawasan eksternal minimal 2 lapis audit berkala.",
+          "claim_confidence": "sedang",
+          "safe_wording": "Pakar tata kelola merekomendasikan pengawasan berlapis termasuk audit berkala."
+        }
+      ],
+      "concrete_metrics_or_examples": [
+        { "label": "Prinsip Pembuktian", "value": "2 Lapis Audit", "context": "Pengawasan internal lembaga serta pengawasan peradilan.", "claim_confidence": "sedang", "safe_wording": "Mekanisme verifikasi internal dan uji pengadilan." }
+      ]
+    }
+  },
+  "design_system": {
+    "concept": {
+      "angle_title": "Prosedur Hukum Penggunaan Alat Sadap Resmi Di Negara Hukum"
+    },
+    "design_system": {
+      "palette": {
+        "background": "#0B1220",
+        "surface": "#1A2639",
+        "primary_accent": "#60A5FA",
+        "secondary_accent": "#EAB308",
+        "stamp_red": "#DC2626",
+        "ink_dark": "#0F172A",
+        "text_primary": "#FFFFFF",
+        "text_muted": "#DBEAFE"
+      },
+      "typography": { "heading_font": "Plus Jakarta Sans", "body_font": "Inter" }
+    }
+  },
+  "script": {
+    "total_frames": 6600,
+    "audio_sync_mode": "azure_bookmark_word_boundaries",
+    "full_tts_script": "Siapa sebenarnya yang berhak mengawasi penggunaan alat sadap resmi negara? Menurut keterangan resmi penyidik, intersepsi sah hanya berlaku untuk perkara tertentu dengan izin prosedural. Di sisi lain, tim kuasa hukum dan pakar menegaskan seluruh dugaan tetap tunduk pada asas praduga tak bersalah. Banyak yang mengira penyadapan boleh dilakukan bebas, padahal undang-undang menuntut pertanggungjawaban hukum dan audit berkala. Rangkaian pengawasan mencakup dua lapis verifikasi agar hak privasi warga tetap terlindungi. Bagaimana menurutmu tata kelola pengawasan digital yang paling adil untuk kita bahas?",
+    "scenes": [
+      {
+        "scene_id": 1,
+        "scene_role": "hook",
+        "start_frame": 0,
+        "duration_frames": 1080,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "ATURAN HUKUM ALAT SADAP",
+        "on_screen_subtext": "Batas Kewenangan Dan Hak Privasi",
+        "highlight_keyword": "mengawasi",
+        "word_timings": [
+          { "word": "Siapa", "start_frame": 0, "end_frame": 220 },
+          { "word": "yang", "start_frame": 220, "end_frame": 420 },
+          { "word": "berhak", "start_frame": 420, "end_frame": 680 },
+          { "word": "mengawasi", "start_frame": 680, "end_frame": 900 },
+          { "word": "alat?", "start_frame": 900, "end_frame": 1080 }
+        ]
+      },
+      {
+        "scene_id": 2,
+        "scene_role": "content",
+        "start_frame": 1080,
+        "duration_frames": 1140,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "KETERANGAN DUA PIHAK HUKUM",
+        "on_screen_subtext": "Prosedur Penyidikan vs Uji Pembuktian",
+        "highlight_keyword": "hukum",
+        "word_timings": [
+          { "word": "Penyidik", "start_frame": 0, "end_frame": 280 },
+          { "word": "dan", "start_frame": 280, "end_frame": 460 },
+          { "word": "kuasa", "start_frame": 460, "end_frame": 720 },
+          { "word": "hukum", "start_frame": 720, "end_frame": 940 },
+          { "word": "sejalan.", "start_frame": 940, "end_frame": 1140 }
+        ]
+      },
+      {
+        "scene_id": 3,
+        "scene_role": "content",
+        "start_frame": 2220,
+        "duration_frames": 1140,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "BATAS HUKUM INTERSEPSI RESMI",
+        "on_screen_subtext": "Wajib Ada Surat Perintah Dan Audit",
+        "highlight_keyword": "audit",
+        "word_timings": [
+          { "word": "Banyak", "start_frame": 0, "end_frame": 220 },
+          { "word": "mengira", "start_frame": 220, "end_frame": 460 },
+          { "word": "bebas,", "start_frame": 460, "end_frame": 700 },
+          { "word": "padahal", "start_frame": 700, "end_frame": 920 },
+          { "word": "audit.", "start_frame": 920, "end_frame": 1140 }
+        ]
+      },
+      {
+        "scene_id": 4,
+        "scene_role": "content",
+        "start_frame": 3360,
+        "duration_frames": 1080,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "ALUR UJI BUKTI DIGITAL",
+        "on_screen_subtext": "Dari Izin Penyidikan Ke Sidang Terbuka",
+        "highlight_keyword": "verifikasi",
+        "word_timings": [
+          { "word": "Dua", "start_frame": 0, "end_frame": 240 },
+          { "word": "lapis", "start_frame": 240, "end_frame": 500 },
+          { "word": "verifikasi", "start_frame": 500, "end_frame": 820 },
+          { "word": "peradilan.", "start_frame": 820, "end_frame": 1080 }
+        ]
+      },
+      {
+        "scene_id": 5,
+        "scene_role": "content",
+        "start_frame": 4440,
+        "duration_frames": 1080,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "PRINSIP PENGAMANAN PRIVASI",
+        "on_screen_subtext": "Tiga Pilar Akuntabilitas Penegakan Hukum",
+        "highlight_keyword": "privasi",
+        "word_timings": [
+          { "word": "Tiga", "start_frame": 0, "end_frame": 240 },
+          { "word": "pilar", "start_frame": 240, "end_frame": 520 },
+          { "word": "menjaga", "start_frame": 520, "end_frame": 780 },
+          { "word": "privasi.", "start_frame": 780, "end_frame": 1080 }
+        ]
+      },
+      {
+        "scene_id": 6,
+        "scene_role": "audience_cta",
+        "start_frame": 5520,
+        "duration_frames": 1080,
+        "audio_file": "voiceover.mp3",
+        "on_screen_headline": "DISKUSI TATA KELOLA",
+        "on_screen_subtext": "Kebijakan digital apa lagi yang perlu dibahas?",
+        "highlight_keyword": "adil",
+        "word_timings": [
+          { "word": "Tata", "start_frame": 0, "end_frame": 260 },
+          { "word": "kelola", "start_frame": 260, "end_frame": 540 },
+          { "word": "yang", "start_frame": 540, "end_frame": 780 },
+          { "word": "adil?", "start_frame": 780, "end_frame": 1080 }
+        ]
+      }
+    ]
+  },
+  "storyboard": {
+    "scenes_blueprint": [
+      {
+        "scene_id": 1,
+        "context_badge_text": "01 • TATA KELOLA",
+        "animation_preset": { "camera_motion": "slow_zoom_in", "camera_shake_frame": 680 },
+        "elements": {
+          "visual_motif": "big_number",
+          "tone": "info",
+          "lucide_icon": "Scale",
+          "headline": "STANDAR HUKUM PENYADAPAN",
+          "subtext": "Transparansi prosedur menjamin hak warga negara",
+          "highlight_stat": "2 Lapis Audit",
+          "beats": [{ "keyword": "mengawasi", "effect": "stamp" }]
+        }
+      },
+      {
+        "scene_id": 2,
+        "context_badge_text": "02 • DUA PERSPEKTIF",
+        "animation_preset": { "camera_motion": "gentle_pan_left" },
+        "elements": {
+          "visual_motif": "versus_cards",
+          "tone": "neutral",
+          "lucide_icon": "Gavel",
+          "headline": "PERAN PENYIDIK VS PEMBELA",
+          "subtext": "Kedua posisi diatur dalam KUHAP dan peraturan terkait",
+          "split_items": [
+            { "label": "KETERANGAN PENYIDIK", "text": "Penindakan mengacu pada surat perintah dan bukti permulaan." },
+            { "label": "HAK JAWAB PEMBELA", "text": "Setiap dugaan harus diuji di pengadilan dengan praduga tak bersalah." }
+          ],
+          "beats": [{ "keyword": "hukum", "effect": "swap" }]
+        }
+      },
+      {
+        "scene_id": 3,
+        "context_badge_text": "03 • MELURUSKAN ANGGAPAN",
+        "animation_preset": { "camera_motion": "slow_zoom_in" },
+        "elements": {
+          "visual_motif": "myth_vs_fact",
+          "tone": "positive",
+          "lucide_icon": "Shield",
+          "headline": "Penggunaan Perangkat Intersepsi",
+          "subtext": "Audit hukum dan catatan izin wajib tersedia",
+          "split_items": [
+            { "label": "ANGGAPAN KELIRU", "text": "Alat sadap dapat dipakai leluasa tanpa dasar perintah." },
+            { "label": "ATURAN RESMI", "text": "Undang-undang mewajibkan syarat penyidikan dan pertanggungjawaban." }
+          ],
+          "beats": [{ "keyword": "audit", "effect": "swap" }]
+        }
+      },
+      {
+        "scene_id": 4,
+        "context_badge_text": "04 • MEKANISME UJI",
+        "animation_preset": { "camera_motion": "gentle_pan_right" },
+        "elements": {
+          "visual_motif": "process_flow",
+          "tone": "info",
+          "lucide_icon": "FileText",
+          "headline": "TAHAPAN VERIFIKASI RESMI",
+          "subtext": "Menjaga akuntabilitas dari hulu hingga sidang",
+          "steps": ["Surat izin prosedural", "Audit forensik internal", "Uji bukti di persidangan"],
+          "beats": [{ "keyword": "verifikasi", "effect": "punch" }]
+        }
+      },
+      {
+        "scene_id": 5,
+        "context_badge_text": "05 • TIGA PILAR",
+        "animation_preset": { "camera_motion": "slow_zoom_in" },
+        "elements": {
+          "visual_motif": "list_reveal",
+          "tone": "positive",
+          "lucide_icon": "Lock",
+          "headline": "JAMINAN PERLINDUNGAN PRIVASI",
+          "subtext": "Pengawasan independen mencegah penyalahgunaan kewenangan",
+          "list_items": ["Kejelasan subjek dan objek izin", "Pencatatan log akses berkala", "Hak keberatan dalam persidangan"],
+          "beats": [{ "keyword": "privasi", "effect": "highlight" }]
+        }
+      },
+      {
+        "scene_id": 6,
+        "context_badge_text": "06 • ASPIRASI PUBLIK",
+        "animation_preset": { "camera_motion": "slow_zoom_in" },
+        "elements": {
+          "visual_motif": "cta_comment",
+          "tone": "neutral",
+          "lucide_icon": "MessageSquare",
+          "headline": "Bagaimana Pengawasan Ideal?",
+          "subtext": "Isu kebijakan publik apa yang perlu dirangkum?",
+          "beats": [{ "keyword": "adil", "effect": "highlight" }]
+        }
+      }
+    ]
+  },
+  "sound_design": {
+    "audio_mix_policy": { "voiceover_volume": 1.0, "default_sfx_volume": 0.25 },
+    "scene_sfx_events": []
+  }
+}

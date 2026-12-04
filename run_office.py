@@ -718,8 +718,10 @@ def _collect_storyboard_texts(bp):
     if not isinstance(bp, dict):
         return []
     elements = bp.get("elements") if isinstance(bp.get("elements"), dict) else {}
+    badge = str(bp.get("context_badge_text") or "")
+    badge_without_index = re.sub(r"^\d+\s*[•.\-:]\s*", "", badge.strip())
     texts = [
-        bp.get("context_badge_text"),
+        badge_without_index,
         elements.get("headline"),
         elements.get("subtext"),
         elements.get("highlight_stat"),
