@@ -5,10 +5,10 @@ import {
   Sequence,
   staticFile,
 } from 'remotion';
-import conceptData from '../../workspace/03_concept.json';
-import scriptData from '../../workspace/04_script.json';
-import storyboardData from '../../workspace/05_storyboard.json';
-import soundDesignData from '../../workspace/06_sound_design.json';
+import conceptData from './designSystem.json';
+import scriptData from './scriptData.json';
+import storyboardData from './scenesBlueprint.json';
+import soundDesignData from './soundDesign.json';
 import { Backdrop25D } from './components/Backdrop25D';
 import {
   KaraokeSubtitle,
@@ -41,10 +41,6 @@ interface Scene {
 interface StoryboardScene {
   scene_id: number;
   layout_template?: string;
-  mascot_overlay?: {
-    asset_file?: string;
-    expression_context?: string;
-  };
   animation_preset?: {
     camera_motion?: string;
     camera_shake_frame?: number | null;
@@ -57,11 +53,11 @@ interface StoryboardScene {
     lucide_icon?: string;
     highlight_stat?: string;
     card_layout?: string;
-    mascot_expression?: string;
     important_stamp?: string;
     callout_value?: string;
     headline?: string;
     subtext?: string;
+    split_labels?: string[];
   };
 }
 
@@ -76,10 +72,14 @@ interface SceneSoundEvents {
   events: SoundEvent[];
 }
 
-const CONCEPT_DATA: Record<string, any> = conceptData ?? {};
-const SCRIPT_DATA: Record<string, any> = scriptData ?? {};
-const STORYBOARD_DATA: Record<string, any> = storyboardData ?? {};
-const SOUND_DESIGN_DATA: Record<string, any> = soundDesignData ?? {};
+type DynamicJsonRecord = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+const CONCEPT_DATA: DynamicJsonRecord = conceptData ?? {};
+const SCRIPT_DATA: DynamicJsonRecord = scriptData ?? {};
+const STORYBOARD_DATA: DynamicJsonRecord = storyboardData ?? {};
+const SOUND_DESIGN_DATA: DynamicJsonRecord = soundDesignData ?? {};
+const DESIGN_SYSTEM: DynamicJsonRecord =
+  CONCEPT_DATA?.design_system ?? CONCEPT_DATA ?? {};
 const RAW_SCENES: unknown[] = SCRIPT_DATA?.scenes ?? [];
 const SCENES = (Array.isArray(RAW_SCENES) ? RAW_SCENES : []).filter(
   (scene): scene is Scene => typeof scene === 'object' && scene !== null,
@@ -94,6 +94,8 @@ const SFX_BY_SCENE = (Array.isArray(RAW_SOUND_EVENTS)
   : []) as SceneSoundEvents[];
 const TOPIC =
   CONCEPT_DATA?.concept?.angle_title ?? 'Xentra Project • Cerita Sains';
+const ACCENT =
+  DESIGN_SYSTEM?.palette?.primary_accent ?? '#38BDF8';
 
 const toKaraokeWordTimings = (
   scene: Scene | null | undefined,
@@ -147,7 +149,7 @@ export const MainVideo: React.FC = () => (
           name={`Scene ${sceneId}: ${sceneRole}`}
         >
           <AbsoluteFill style={{ overflow: 'hidden' }}>
-            <Backdrop25D />
+            <Backdrop25D accent={ACCENT} />
             <SceneStageCard scene={scene} blueprint={blueprint} />
             <TopProgressHeader
               topic={TOPIC}

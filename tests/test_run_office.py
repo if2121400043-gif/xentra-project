@@ -1,5 +1,6 @@
 import json
 import io
+import math
 import os
 import tempfile
 import urllib.error
@@ -24,6 +25,7 @@ from run_office import (
     _validate_remotion_visual_engine,
     _sanitize_missing_local_json_imports,
     _sanitize_workspace_public_asset_references,
+    _sync_scene_phonetic_texts,
     _sync_remotion_json_assets,
     _scene_timing_from_boundaries,
     _synthesize_tts_file,
@@ -137,7 +139,7 @@ class SceneTimingTests(unittest.TestCase):
         def fake_synthesize(script, pending_path):
             with open(pending_path, "wb") as audio_file:
                 audio_file.write(b"mock voiceover")
-            return 82.42, [0, 10_000_000]
+            return 110.0, [0, 10_000_000]
 
         with tempfile.TemporaryDirectory() as temp_dir:
             with (
@@ -165,18 +167,19 @@ class SceneTimingTests(unittest.TestCase):
             with open(audio_alias, "rb") as audio_file:
                 alias_bytes = audio_file.read()
 
-        self.assertEqual(result["audio_duration_seconds"], 82.42)
-        self.assertEqual(result["total_frames"], 4946)
+        self.assertEqual(result["audio_duration_seconds"], 110.0)
+        self.assertEqual(result["total_frames"], 6600)
         self.assertEqual(root_bytes, b"mock voiceover")
         self.assertEqual(alias_bytes, root_bytes)
 
-    def test_duration_82_42_seconds_does_not_trigger_a_revision(self):
+    def test_duration_within_target_does_not_trigger_a_revision(self):
         script_data = {
             "scenes": [{"scene_id": 1, "voiceover_text": "Naskah singkat."}],
         }
 
         def fake_generate(script, **kwargs):
-            script["audio_duration_seconds"] = 82.42
+            script["audio_duration_seconds"] = 110.0
+            script["total_frames"] = 6600
             return script
 
         revise_script = Mock()
@@ -192,16 +195,17 @@ class SceneTimingTests(unittest.TestCase):
 
         generate.assert_called_once()
         revise_script.assert_not_called()
-        self.assertEqual(result["audio_duration_seconds"], 82.42)
+        self.assertEqual(result["audio_duration_seconds"], 110.0)
 
-    def test_duration_above_130_revises_and_130_seconds_is_accepted(self):
+    def test_duration_above_target_revises_and_120_seconds_is_accepted(self):
         script_data = {
             "scenes": [{"scene_id": 1, "voiceover_text": "Naskah awal."}],
         }
-        durations = iter((130.01, 130.0))
+        durations = iter((120.01, 120.0))
 
         def fake_generate(script, **kwargs):
             script["audio_duration_seconds"] = next(durations)
+            script["total_frames"] = math.ceil(script["audio_duration_seconds"] * 60)
             return script
 
         revised_script = {
@@ -219,9 +223,10 @@ class SceneTimingTests(unittest.TestCase):
             )
 
         revise_script.assert_called_once()
-        self.assertEqual(result["audio_duration_seconds"], 130.0)
+        self.assertEqual(result["audio_duration_seconds"], 120.0)
+        self.assertEqual(result["total_frames"], 7200)
 
-    def test_duration_revisions_retry_twice_when_outside_60_to_130_seconds(self):
+    def test_duration_revisions_retry_three_times_until_target(self):
         script_data = {
             "full_tts_script": "Outdated script.",
             "scenes": [{
@@ -230,7 +235,7 @@ class SceneTimingTests(unittest.TestCase):
                 "tts_phonetic_text": "Tidak sejajar tokennya",
             }],
         }
-        durations = iter((59.54, 55.0, 62.0))
+        durations = iter((109.0, 109.5, 109.9, 110.0))
         revision_calls = []
 
         def fake_generate(script, **kwargs):
@@ -249,6 +254,9 @@ class SceneTimingTests(unittest.TestCase):
                     len(scene["voiceover_text"].split()),
                 )
             script["audio_duration_seconds"] = next(durations)
+            script["total_frames"] = math.ceil(
+                script["audio_duration_seconds"] * 60
+            )
             return script
 
         def revise_script(previous_output, audio_seconds):
@@ -272,10 +280,11 @@ class SceneTimingTests(unittest.TestCase):
                 fps=60,
             )
 
-        self.assertEqual(generate.call_count, 3)
-        self.assertEqual(len(revision_calls), 2)
-        self.assertEqual(revision_calls[0][1], 59.54)
-        self.assertEqual(revision_calls[1][1], 55.0)
+        self.assertEqual(generate.call_count, 4)
+        self.assertEqual(len(revision_calls), 3)
+        self.assertEqual(revision_calls[0][1], 109.0)
+        self.assertEqual(revision_calls[1][1], 109.5)
+        self.assertEqual(revision_calls[2][1], 109.9)
         self.assertEqual(
             revision_calls[0][0]["full_tts_script"],
             "Naskah awal singkat.",
@@ -284,16 +293,20 @@ class SceneTimingTests(unittest.TestCase):
             revision_calls[1][0]["full_tts_script"],
             "Revisi 1 lebih detail.",
         )
-        self.assertEqual(result["audio_duration_seconds"], 62.0)
+        self.assertEqual(result["audio_duration_seconds"], 110.0)
+        self.assertEqual(result["total_frames"], 6600)
 
-    def test_duration_revision_final_bound_raises_below_60_seconds(self):
+    def test_duration_revision_final_bound_raises_below_110_seconds(self):
         script_data = {
             "scenes": [{"scene_id": 1, "voiceover_text": "Naskah singkat."}],
         }
-        durations = iter((59.0, 58.0, 59.99))
+        durations = iter((108.0, 109.0, 109.5, 109.9))
 
         def fake_generate(script, **kwargs):
             script["audio_duration_seconds"] = next(durations)
+            script["total_frames"] = math.ceil(
+                script["audio_duration_seconds"] * 60
+            )
             return script
 
         with (
@@ -301,7 +314,7 @@ class SceneTimingTests(unittest.TestCase):
                 "run_office.generate_scene_voiceovers",
                 side_effect=fake_generate,
             ),
-            self.assertRaisesRegex(ValueError, "expected 60.0-130.0s"),
+            self.assertRaisesRegex(ValueError, "expected 110.0-120.0s"),
         ):
             _generate_voiceover_with_revisions(
                 script_data,
@@ -313,21 +326,107 @@ class SceneTimingTests(unittest.TestCase):
             "scenes": [{"scene_id": 1, "voiceover_text": "Naskah sebelumnya."}],
         }
 
-        short_prompt = _build_hafidatus_revision_prompt(previous_output, 59.54)
-        long_prompt = _build_hafidatus_revision_prompt(previous_output, 131.25)
+        short_prompt = _build_hafidatus_revision_prompt(previous_output, 109.54)
+        long_prompt = _build_hafidatus_revision_prompt(previous_output, 121.25)
 
-        self.assertIn("Durasi audio saat ini 59.54 detik", short_prompt)
-        self.assertIn("tambah 3-4 adegan detail", short_prompt)
-        self.assertIn("230-260 kata", short_prompt)
+        self.assertIn("Durasi audio saat ini 109.54 detik", short_prompt)
+        self.assertIn("275-315 kata", short_prompt)
+        self.assertIn("15-18 adegan", short_prompt)
+        self.assertIn("tanpa scene `cio_intro`", short_prompt)
+        self.assertIn("tanpa maskot", short_prompt)
         self.assertIn(json.dumps(previous_output, ensure_ascii=False), short_prompt)
-        self.assertIn("Durasi audio saat ini 131.25 detik", long_prompt)
+        self.assertIn("Durasi audio saat ini 121.25 detik", long_prompt)
         self.assertIn("ringkas pengulangan", long_prompt)
+
+    def test_phonetic_text_with_letter_spelling_is_replaced_by_display_text(self):
+        script_data = {
+            "scenes": [{
+                "voiceover_text": "Visual ini sangat menarik.",
+                "tts_phonetic_text": "v-i-s-u-a-l ini sangat menarik.",
+            }],
+        }
+
+        _sync_scene_phonetic_texts(script_data)
+
+        self.assertEqual(
+            script_data["scenes"][0]["tts_phonetic_text"],
+            "Visual ini sangat menarik.",
+        )
+
+    def test_natural_hyphenated_phonetic_alias_is_preserved(self):
+        script_data = {
+            "scenes": [{
+                "voiceover_text": "AI membantu riset.",
+                "tts_phonetic_text": "Ei-Ai membantu riset.",
+            }],
+        }
+
+        _sync_scene_phonetic_texts(script_data)
+
+        self.assertEqual(
+            script_data["scenes"][0]["tts_phonetic_text"],
+            "Ei-Ai membantu riset.",
+        )
+
+    def test_synthesis_uses_native_indonesian_ssml(self):
+        script_data = {
+            "full_tts_script": "Halo dunia.",
+            "scenes": [{
+                "scene_id": 1,
+                "voiceover_text": "Halo dunia.",
+            }],
+        }
+        speech_config = Mock()
+        synthesizer = Mock()
+        synthesizer.speak_ssml_async.side_effect = RuntimeError(
+            "stop after inspecting SSML"
+        )
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with (
+                patch.dict(os.environ, {"AZURE_SPEECH_KEY": "test-key"}),
+                patch(
+                    "run_office.speechsdk.SpeechConfig",
+                    return_value=speech_config,
+                ),
+                patch(
+                    "run_office.speechsdk.audio.AudioOutputConfig",
+                    return_value=Mock(),
+                ),
+                patch(
+                    "run_office.speechsdk.SpeechSynthesizer",
+                    return_value=synthesizer,
+                ),
+                self.assertRaisesRegex(
+                    RuntimeError,
+                    "stop after inspecting SSML",
+                ),
+            ):
+                _synthesize_tts_file(
+                    script_data,
+                    os.path.join(temp_dir, "voiceover.mp3"),
+                )
+
+        ssml = synthesizer.speak_ssml_async.call_args.args[0]
+        self.assertIn(
+            '<speak version="1.0" xmlns="http://www.w3.org/2001/10/'
+            'synthesis" xml:lang="id-ID">',
+            ssml,
+        )
+        self.assertIn('<voice name="id-ID-ArdiNeural">', ssml)
+        self.assertIn('<prosody rate="+6%" pitch="+1Hz">', ssml)
+        self.assertNotIn("<lang ", ssml)
+        self.assertNotIn('xml:lang="en-US"', ssml)
+        self.assertEqual(
+            speech_config.speech_synthesis_voice_name,
+            "id-ID-ArdiNeural",
+        )
 
     def test_synthesis_replaces_phonetics_with_mismatched_token_count(self):
         scene = {
             "scene_id": 8,
-            "voiceover_text": "Zulfi memakai AI sekarang.",
-            "tts_phonetic_text": "Zulfi memakai Ei Ai sekarang.",
+            "voiceover_text": "Xentra memakai AI sekarang.",
+            "tts_phonetic_text": "Zentra memakai Ei Ai sekarang.",
         }
         script_data = {
             "full_tts_script": scene["voiceover_text"],
@@ -765,17 +864,12 @@ import { BackgroundLayer } from './components/BackgroundLayer';
 import {
   useCameraMotion
 } from './hooks/useCameraMotion';
-import { ZulfiWatermark } from './components/ZulfiMascot';
 const render = (): JSX.Element => null;
 """
 
         sanitized = _sanitize_remotion_tsx(source)
 
         self.assertIn("import React from 'react';", sanitized)
-        self.assertIn(
-            "import { ZulfiWatermark } from './components/ZulfiMascot';",
-            sanitized,
-        )
         self.assertNotIn("BackgroundLayer", sanitized)
         self.assertNotIn("useCameraMotion", sanitized)
         self.assertIn(": React.ReactElement", sanitized)
@@ -864,7 +958,7 @@ const Visual = () => (
         self.assertEqual(validate.call_count, 3)
         bima.assert_called_once()
         repair_prompt = bima.call_args.args[2]
-        self.assertIn("Backdrop25D accent={accent}", repair_prompt)
+        self.assertIn("Backdrop25D accent={ACCENT}", repair_prompt)
         self.assertIn("TopProgressHeader topic={topic}", repair_prompt)
         self.assertIn("SceneStageCard scene={scene}", repair_prompt)
         self.assertIn("KaraokeSubtitle wordTimings={wordTimings}", repair_prompt)
@@ -912,10 +1006,9 @@ const unrelated = { extrapolate: 'clamp' };
         )
         self.assertIn("const unrelated = { extrapolate: 'clamp' };", sanitized)
 
-    def test_remotion_sanitizer_normalizes_and_validates_static_assets(self):
+    def test_remotion_sanitizer_normalizes_voiceover_and_sfx_assets(self):
         source = """const voiceoverA = staticFile('audio/voiceover.mp3');
 const voiceoverB = staticFile("/audio/voiceover.mp3");
-const mascot = staticFile('mascot/missing.png');
 const sfx = staticFile('sfx/missing.wav');
 """
 
@@ -923,11 +1016,9 @@ const sfx = staticFile('sfx/missing.wav');
             sanitized = _sanitize_remotion_tsx(source)
 
         self.assertEqual(sanitized.count("staticFile('voiceover.mp3')"), 2)
-        self.assertIn("staticFile('mascot/zulfi_mikir.png')", sanitized)
         self.assertIn("staticFile('sfx/pop.wav')", sanitized)
         for asset_path in (
             "voiceover.mp3",
-            "mascot/zulfi_mikir.png",
             "sfx/pop.wav",
         ):
             self.assertTrue(
@@ -936,11 +1027,11 @@ const sfx = staticFile('sfx/missing.wav');
                 )
             )
 
-    def test_workspace_asset_references_are_replaced_with_existing_files(self):
+    def test_workspace_sfx_references_are_replaced_with_existing_files(self):
         with tempfile.TemporaryDirectory() as work_dir:
             storyboard = {
                 "scenes_blueprint": [
-                    {"mascot_overlay": {"asset_file": "mascot/missing.png"}},
+                    {"elements": {"lucide_icon": "Activity"}},
                 ],
             }
             sound_design = {
@@ -964,15 +1055,10 @@ const sfx = staticFile('sfx/missing.wav');
                 with redirect_stdout(StringIO()):
                     _sanitize_workspace_public_asset_references()
 
-            with open(os.path.join(work_dir, "05_storyboard.json")) as data_file:
-                sanitized_storyboard = json.load(data_file)
             with open(os.path.join(work_dir, "06_sound_design.json")) as data_file:
                 sanitized_sound_design = json.load(data_file)
 
         asset_paths = [
-            sanitized_storyboard["scenes_blueprint"][0]["mascot_overlay"][
-                "asset_file"
-            ],
             *(
                 event["sfx_file"]
                 for event in sanitized_sound_design["scene_sfx_events"][0][
@@ -1245,8 +1331,8 @@ import { tone as paletteTone } from './not-created-2.json';
         self.assertIn("SceneStageCard", prompt)
         self.assertIn("Pertahankan dan gunakan import permanen", prompt)
         self.assertIn("Composition.tsx", prompt)
-        self.assertIn("components/ZulfiMascot.tsx", prompt)
-        self.assertIn("'kaget' | 'mikir' | 'senyum'", prompt)
+        self.assertIn("components/SceneStageCard.tsx", prompt)
+        self.assertIn("`hero_center`, `stat_gauge`", prompt)
         self.assertIn("extrapolateLeft: 'clamp'", prompt)
         self.assertIn("Record<string, any>", prompt)
         self.assertIn("staticFile('voiceover.mp3')", prompt)
@@ -1307,9 +1393,9 @@ import { tone as paletteTone } from './not-created-2.json';
         with open(config_path, encoding="utf-8") as config_file:
             compiler_options = json.load(config_file)["compilerOptions"]
 
-        self.assertIs(compiler_options["noImplicitAny"], False)
-        self.assertIs(compiler_options["noUnusedLocals"], False)
-        self.assertIs(compiler_options["noUnusedParameters"], False)
+        self.assertIs(compiler_options["noImplicitAny"], True)
+        self.assertIs(compiler_options["noUnusedLocals"], True)
+        self.assertIs(compiler_options["noUnusedParameters"], True)
 
     def test_token_source_log_shows_name_and_length_without_secret(self):
         output = StringIO()

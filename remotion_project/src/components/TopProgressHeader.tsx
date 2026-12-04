@@ -1,6 +1,5 @@
 import React from 'react';
 import { loadFont } from '@remotion/google-fonts/PlusJakartaSans';
-import { Img, staticFile } from 'remotion';
 
 const { fontFamily } = loadFont('normal', {
   weights: ['600', '700', '800'],
@@ -67,21 +66,10 @@ export const TopProgressHeader: React.FC<TopProgressHeaderProps> = ({
         backgroundColor: 'rgba(7, 17, 31, 0.72)',
       }}
     >
-      <Img
-        src={staticFile('mascot/zulfi_avatar.png')}
-        style={{
-          width: 44,
-          height: 44,
-          flexShrink: 0,
-          borderRadius: '50%',
-          border: '2px solid #FACC15',
-          objectFit: 'cover',
-        }}
-      />
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(8, 10px)',
+          gridTemplateColumns: 'repeat(9, 10px)',
           alignItems: 'center',
           justifyItems: 'center',
           gap: 8,

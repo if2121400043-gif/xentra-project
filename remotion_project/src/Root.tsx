@@ -1,10 +1,13 @@
 import React from 'react';
 import { Composition } from 'remotion';
 import { MainVideo } from './MainVideo';
-import scriptData from '../../workspace/04_script.json';
+import scriptData from './scriptData.json';
 
 export const RemotionRoot: React.FC = () => {
-  const totalFrames = scriptData?.total_frames || 900;
+  const totalFrames =
+    typeof scriptData?.total_frames === 'number'
+      ? scriptData.total_frames
+      : 6600;
 
   return (
     <>

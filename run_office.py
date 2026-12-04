@@ -29,11 +29,11 @@ MAX_TSC_REPAIR_ATTEMPTS = 2
 EMPLOYEE_REQUEST_INTERVAL_SECONDS = 5
 DEFAULT_RATE_LIMIT_WAIT_SECONDS = 25
 TOKEN_RATE_LIMIT_WAIT_SECONDS = 62
-SCRIPT_REVISION_MIN_AUDIO_SECONDS = 60.0
-SCRIPT_REVISION_MAX_AUDIO_SECONDS = 130.0
-MAX_SCRIPT_DURATION_REVISIONS = 2
-MIN_ACCEPTABLE_AUDIO_SECONDS = 60.0
-MAX_ACCEPTABLE_AUDIO_SECONDS = 130.0
+SCRIPT_REVISION_MIN_AUDIO_SECONDS = 110.0
+SCRIPT_REVISION_MAX_AUDIO_SECONDS = 120.0
+MAX_SCRIPT_DURATION_REVISIONS = 3
+MIN_ACCEPTABLE_AUDIO_SECONDS = 108.0
+MAX_ACCEPTABLE_AUDIO_SECONDS = 122.0
 REMOTION_JSON_ASSETS = {
     "designSystem.json": "03_concept.json",
     "scriptData.json": "04_script.json",
@@ -83,9 +83,9 @@ def _wait_between_employee_calls():
     _employee_calls_started += 1
 
 # Konfigurasi voiceover Azure AI Speech.
-TTS_VOICE = "en-US-BrianMultilingualNeural"
-TTS_RATE = "+10%"
-TTS_PITCH = "+2Hz"
+TTS_VOICE = "id-ID-ArdiNeural"
+TTS_RATE = "+6%"
+TTS_PITCH = "+1Hz"
 
 # Peta optimasi fonetik 1-to-1 untuk kata serapan/brand agar pelafalan TTS natural
 # sambil menjaga ejaan baku tetap tampil rapi di subtitle layar.
@@ -143,12 +143,31 @@ def _build_phonetic_text(scene):
 
 
 def _sync_scene_phonetic_texts(script_data):
+    spelled_out_word = re.compile(
+        r"(?<!\w)(?:[A-Za-z]-){2,}[A-Za-z](?!\w)"
+    )
     for scene in script_data.get("scenes", []):
         display_text = scene.get("voiceover_text", "")
         phonetic_text = scene.get("tts_phonetic_text", "")
+        if not isinstance(display_text, str):
+            continue
+        if not isinstance(phonetic_text, str):
+            phonetic_text = ""
+        display_words = {
+            word.casefold()
+            for word in re.findall(
+                r"[^\W_]+(?:[’'-][^\W_]+)*",
+                display_text,
+                re.UNICODE,
+            )
+        }
+        contains_invented_spelling = any(
+            word.casefold() not in display_words
+            for word in spelled_out_word.findall(phonetic_text)
+        )
         if (
-            isinstance(display_text, str)
-            and len(phonetic_text.split()) != len(display_text.split())
+            len(phonetic_text.split()) != len(display_text.split())
+            or contains_invented_spelling
         ):
             scene["tts_phonetic_text"] = display_text
 
@@ -170,7 +189,6 @@ EMP_DIR = os.path.join(BASE_DIR, "employees")
 WORK_DIR = os.path.join(BASE_DIR, "workspace")
 REMOTION_DIR = os.path.join(BASE_DIR, "remotion_project")
 PUBLIC_SFX_DIR = os.path.join(REMOTION_DIR, "public", "sfx")
-PUBLIC_MASCOT_DIR = os.path.join(REMOTION_DIR, "public", "mascot")
 PREVIEW_DIR = os.path.join(WORK_DIR, "preview_frames")
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 
@@ -587,12 +605,12 @@ def _synthesize_tts_file(
         position = match.end()
     ssml_fragments.append(_escape_text_with_breath_breaks(full_text[position:]))
     ssml = (
-        '<speak version="1.0" xml:lang="en-US">'
-        f'<voice name="{escape(voice)}" xml:lang="en-US">'
+        '<speak version="1.0" '
+        'xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="id-ID">'
+        f'<voice name="{escape(voice)}">'
         f'<prosody rate="{escape(rate)}" pitch="{escape(pitch)}">'
-        '<lang xml:lang="id-ID">'
         f'{"".join(ssml_fragments)}'
-        "</lang></prosody></voice></speak>"
+        "</prosody></voice></speak>"
     )
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
@@ -748,21 +766,24 @@ def _build_hafidatus_revision_prompt(previous_output, audio_seconds):
     if audio_seconds < SCRIPT_REVISION_MIN_AUDIO_SECONDS:
         duration_guidance = (
             f"Durasi audio saat ini {audio_seconds:.2f} detik, masih kurang "
-            "dari target 90-120 detik; perluas narasi tiap adegan atau tambah "
-            "3-4 adegan detail baru hingga total naskah mencapai 230-260 kata."
+            "dari target 110-120 detik; kembangkan narasi secara natural "
+            "hingga total gabungan voiceover_text mencapai 275-315 kata "
+            "dalam 15-18 adegan."
         )
     else:
         duration_guidance = (
             f"Durasi audio saat ini {audio_seconds:.2f} detik, melebihi target "
-            "90-120 detik; ringkas pengulangan dan padatkan narasi hingga total "
-            "naskah mencapai 230-260 kata."
+            "110-120 detik; ringkas pengulangan dan padatkan narasi agar "
+            "gabungan voiceover_text mencapai 275-315 kata dalam 15-18 adegan."
         )
     return (
         "Revisi output Hafidatus sebelumnya agar memenuhi durasi dan panjang "
-        "naskah berikut. Pertahankan fakta yang sudah terverifikasi, struktur "
-        "Hook-First, sinkronisasi subtitle, dan keluarkan hanya raw JSON valid. "
-        "Hasil revisi wajib berisi 12-15 adegan dan total 230-260 kata pada "
-        "gabungan voiceover_text.\n\n"
+        "naskah berikut. Pertahankan fakta terverifikasi, buka langsung dengan "
+        "scene_role `hook` tanpa scene `cio_intro`, tanpa perkenalan, dan tanpa "
+        "maskot. Gunakan scene isi dan tutup dengan `audience_cta`. Pertahankan "
+        "sinkronisasi subtitle dan keluarkan hanya raw JSON valid. Hasil revisi "
+        "wajib berisi 15-18 adegan dan total 275-315 kata pada gabungan "
+        "voiceover_text.\n\n"
         f"{duration_guidance}\n\n"
         "Output JSON Hafidatus sebelumnya:\n"
         f"{json.dumps(previous_output, ensure_ascii=False)}"
@@ -790,13 +811,24 @@ def _generate_voiceover_with_revisions(script_data, revise_script, fps=FPS):
             <= audio_seconds
             <= SCRIPT_REVISION_MAX_AUDIO_SECONDS
         ):
+            total_frames = script_data.get("total_frames", 0)
+            if not 6600 <= total_frames <= 7200:
+                raise ValueError(
+                    "Azure voiceover frame count is outside the required "
+                    "6600-7200 frame range."
+                )
             return script_data
         if revision_count >= MAX_SCRIPT_DURATION_REVISIONS:
             _validate_audio_duration(
                 audio_seconds,
-                MIN_ACCEPTABLE_AUDIO_SECONDS,
-                MAX_ACCEPTABLE_AUDIO_SECONDS,
+                SCRIPT_REVISION_MIN_AUDIO_SECONDS,
+                SCRIPT_REVISION_MAX_AUDIO_SECONDS,
             )
+            if not 6600 <= script_data.get("total_frames", 0) <= 7200:
+                raise ValueError(
+                    "Azure voiceover frame count is outside the required "
+                    "6600-7200 frame range."
+                )
             return script_data
         script_data = revise_script(previous_output, audio_seconds)
         revision_count += 1
@@ -1236,18 +1268,6 @@ def _public_asset_fallback(public_dir, requested_path, asset_kind=None):
         preferred = ["sfx/pop.wav", "sfx/whoosh.wav"]
         allowed_extensions = {".wav", ".mp3", ".ogg"}
         fallback_directory = os.path.join(public_dir, "sfx")
-    elif (
-        asset_kind == "mascot"
-        or normalized.startswith("mascot/")
-        or extension in {".png", ".jpg", ".jpeg", ".webp", ".svg"}
-    ):
-        preferred = [
-            "mascot/zulfi_mikir.png",
-            "mascot/zulfi_avatar.png",
-            "mascot/zulfi_mascot.png",
-        ]
-        allowed_extensions = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
-        fallback_directory = os.path.join(public_dir, "mascot")
     elif extension in {".mp3", ".wav", ".ogg", ".m4a"}:
         preferred = ["voiceover.mp3", "audio/voiceover.mp3"]
         allowed_extensions = {".mp3", ".wav", ".ogg", ".m4a"}
@@ -1285,11 +1305,6 @@ def _resolve_public_asset_path(public_dir, requested_path, asset_kind=None):
             and normalized.startswith("sfx/")
             and extension in {".wav", ".mp3", ".ogg"}
         )
-        or (
-            asset_kind == "mascot"
-            and normalized.startswith("mascot/")
-            and extension in {".png", ".jpg", ".jpeg", ".webp", ".svg"}
-        )
     )
     if correct_kind and _public_asset_exists(public_dir, normalized):
         return normalized
@@ -1302,10 +1317,7 @@ def _resolve_public_asset_path(public_dir, requested_path, asset_kind=None):
 
 def _sanitize_workspace_public_asset_references():
     public_dir = os.path.join(REMOTION_DIR, "public")
-    workspace_files = (
-        ("05_storyboard.json", {"asset_file": "mascot"}),
-        ("06_sound_design.json", {"sfx_file": "sfx"}),
-    )
+    workspace_files = (("06_sound_design.json", {"sfx_file": "sfx"}),)
 
     def sanitize_data(data, asset_kinds, filename):
         changed = False
@@ -1893,10 +1905,6 @@ interface Scene {
 interface StoryboardScene {
   scene_id: number;
   layout_template?: string;
-  mascot_overlay?: {
-    asset_file?: string;
-    expression_context?: string;
-  };
   animation_preset?: {
     camera_motion?: string;
     camera_shake_frame?: number | null;
@@ -1909,11 +1917,11 @@ interface StoryboardScene {
     lucide_icon?: string;
     highlight_stat?: string;
     card_layout?: string;
-    mascot_expression?: string;
     important_stamp?: string;
     callout_value?: string;
     headline?: string;
     subtext?: string;
+    split_labels?: string[];
   };
 }
 
@@ -2068,7 +2076,7 @@ def _repair_remotion_visual_engine(tsx_code, target_tsx):
             "import { TopProgressHeader } from './components/TopProgressHeader';\n"
             "import { SceneStageCard } from './components/SceneStageCard';\n"
             "import { KaraokeSubtitle } from './components/KaraokeSubtitle';\n"
-            "<Backdrop25D accent={accent} />\n"
+            "<Backdrop25D accent={ACCENT} />\n"
             "<TopProgressHeader topic={topic} sceneIndex={sceneIndex} "
             "sceneCount={sceneCount} />\n"
             "<SceneStageCard scene={scene} blueprint={blueprint} />\n"
@@ -2225,6 +2233,7 @@ def _typecheck_remotion_project():
             "Ikuti kontrak props yang tercantum di SOP. Pertahankan dan "
             "gunakan import permanen `Backdrop25D`, `TopProgressHeader`, "
             "`SceneStageCard`, dan `KaraokeSubtitle` dari `./components/`; "
+            "gunakan `<Backdrop25D accent={ACCENT} />`; "
             "normalisasikan `word_timings` script (`word`, `start_frame`, "
             "`end_frame`) menjadi `KaraokeWordTiming[]` (`text?`/`word?`, "
             "`startFrame`, `endFrame`, `highlightKeyword?`, `isKeyword?`) "
@@ -2238,16 +2247,18 @@ def _typecheck_remotion_project():
             "`background_layer`, `foreground_layer`, atau `kedalaman 0.75x`; "
             "gunakan hanya properti visual terstruktur. Hindari "
             "`: JSX.Element`; gunakan "
-            "`React.ReactElement` atau inferensi. Normalisasikan "
-            "`mascot_overlay.expression_context` ke union "
-            "`'kaget' | 'mikir' | 'senyum'`. Pada `interpolate()`, gunakan "
+            "`React.ReactElement` atau inferensi. Rotasikan layout "
+            "`hero_center`, `stat_gauge`, "
+            "`split_compare`, dan `kinetic_callout` secara bervariasi. "
+            "Durasi harus 6600-7200 "
+            "frame pada 60 fps. Pada `interpolate()`, gunakan "
             "`extrapolateLeft: 'clamp'` dan `extrapolateRight: 'clamp'`, "
             "bukan `extrapolate`. Tipekan array kosong sebagai `any[]` dan "
             "data JSON/konfigurasi dari karyawan lain sebagai "
             "`Record<string, any>` atau `any[]`; hindari tipe konfigurasi "
             "literal yang terlalu sempit. Narasi utama harus memakai "
-            "`staticFile('voiceover.mp3')`; pastikan setiap aset literal, "
-            "`asset_file`, dan `sfx_file` benar-benar ada di `public/`.\n"
+            "`staticFile('voiceover.mp3')`; pastikan setiap aset literal "
+            "dan `sfx_file` benar-benar ada di `public/`.\n"
             "JSON data harus di-embed atau memakai path "
             "`../../workspace/03_concept.json`, "
             "`../../workspace/04_script.json`, "
@@ -2259,7 +2270,8 @@ def _typecheck_remotion_project():
             "Daftar file asli di remotion_project/src/:\n"
             f"{source_files}\n"
             "Kembalikan JSON QC dengan `clean_tsx_code` berisi file TSX "
-            "lengkap yang telah diperbaiki.\n\n"
+            "lengkap yang telah diperbaiki, dengan "
+            "`<Backdrop25D accent={ACCENT} />`.\n\n"
             f"Output error TypeScript:\n{diagnostics}\n\n"
             f"Kode MainVideo.tsx saat ini:\n{current_tsx}",
             expect_json=True,
@@ -2298,17 +2310,6 @@ def capture_preview_frames(total_frames, scenes=None):
             for scene in scenes
         )
         sample_frames.add(0)
-        intro_scene = next(
-            (s for s in scenes if s.get("scene_role") == "cio_intro"), None
-        )
-        if intro_scene:
-            sample_frames.add(
-                min(
-                    total_frames - 1,
-                    intro_scene["start_frame"]
-                    + min(30, max(10, intro_scene["duration_frames"] // 3)),
-                )
-            )
         if scenes[-1].get("scene_role") == "audience_cta":
             sample_frames.add(
                 min(
@@ -2353,7 +2354,7 @@ def run_render_only():
 def run_preview_only():
     script_data = load_workspace_json("04_script.json")
     sample_frames, still_paths = capture_preview_frames(
-        script_data.get("total_frames", 90 * FPS), script_data.get("scenes")
+        script_data.get("total_frames", 110 * FPS), script_data.get("scenes")
     )
     print(f"[🖼️] Frame preview tersimpan ({sample_frames}): {still_paths}")
     return sample_frames, still_paths
@@ -2413,10 +2414,6 @@ def _compact_tara_input(storyboard, script_scenes):
             "layer_composition": _pick_fields(
                 scene.get("layer_composition", {}),
                 ("background_layer", "midground_layer", "foreground_layer"),
-            ),
-            "mascot_overlay": _pick_fields(
-                scene.get("mascot_overlay", {}),
-                ("use_mascot", "asset_file", "expression_context", "placement"),
             ),
             "animation": _pick_fields(
                 animation,
@@ -2538,20 +2535,14 @@ def start_production(topic):
         if os.path.isdir(PUBLIC_SFX_DIR)
         else []
     )
-    available_mascot = (
-        sorted([f"mascot/{f}" for f in os.listdir(PUBLIC_MASCOT_DIR) if f.endswith((".png", ".jpg", ".svg"))])
-        if os.path.isdir(PUBLIC_MASCOT_DIR)
-        else []
-    )
-
     # ══════════════════════════════════════════════════════
     # STEP 5 ➜ Sofi (Storyboard 2.5D Terstruktur)
-    #   Input: 03_concept.json (design_system), 02_research.json, 04_script.json, aset maskot & sfx
+    #   Input: 03_concept.json (design_system), 02_research.json, 04_script.json, aset SFX
     # ══════════════════════════════════════════════════════
     sofi_out = run_employee(
         "Sofi (Desainer Storyboard 2.5D)", 
         "05_sofi_storyboard.md", 
-        f"Sistem Desain Zibyan:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nNaskah Scene Hafidatus (sudah disinkronkan dengan durasi audio):\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}\n\nAset Maskot Tersedia di public/mascot/: {json.dumps(available_mascot, ensure_ascii=False)}\nAset SFX Tersedia di public/sfx/: {json.dumps(available_sfx, ensure_ascii=False)}"
+        f"Sistem Desain Zibyan:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nNaskah Scene Hafidatus (sudah disinkronkan dengan durasi audio):\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}\n\nAset SFX Tersedia di public/sfx/: {json.dumps(available_sfx, ensure_ascii=False)}"
     )
     save_workspace("05_storyboard.json", sofi_out)
 
@@ -2586,8 +2577,7 @@ def start_production(topic):
             f"Scenes Blueprint Terstruktur:\n{json.dumps(sofi_out, ensure_ascii=False)}\n\n"
             f"Sound Design Dimas:\n{json.dumps(dimas_out, ensure_ascii=False)}\n\n"
             f"Aset audio per scene: remotion_project/public/audio/. "
-            f"SFX: {', '.join(available_sfx)}. "
-            f"Maskot: {', '.join(available_mascot)}.\n"
+            f"SFX: {', '.join(available_sfx)}.\n"
             "Wajib impor dan gunakan komponen permanen `Backdrop25D`, "
             "`TopProgressHeader`, `SceneStageCard`, dan `KaraokeSubtitle` "
             "dari `./components/`. Render data scene terstruktur melalui "
@@ -2595,8 +2585,8 @@ def start_production(topic):
             "`end_frame`; normalisasikan timing ke `text?`/`word?`, "
             "`startFrame`, `endFrame`, `highlightKeyword?`, dan `isKeyword?` "
             "sebelum `<KaraokeSubtitle wordTimings={wordTimings} />`. "
-            "`lucide_icon`, `highlight_stat`, `card_layout`, "
-            "`mascot_expression`, dan `camera_motion`; jangan menulis SVG "
+            "`lucide_icon`, `highlight_stat`, `card_layout`, dan "
+            "`camera_motion`; jangan menulis SVG "
             "mentah. Audio voiceover harus satu kali memakai "
             "`<Audio src={staticFile('voiceover.mp3')} />`.\n"
             "Setiap pembacaan JSON `designSystem`, `scriptData`, "
@@ -2607,7 +2597,9 @@ def start_production(topic):
             "Dilarang merender `layer_composition`, `visual_direction`, "
             "`background_layer`, `midground_layer`, `foreground_layer`, "
             "atau teks `kedalaman 0.75x`; pakai hanya properti visual "
-            "terstruktur. Terapkan parallax CSS 2.5D, zoom/pan halus, "
+            "terstruktur. Gunakan layout `hero_center`, `stat_gauge`, "
+            "`split_compare`, dan `kinetic_callout` secara bergantian. "
+            "Durasi wajib 6600-7200 frame pada 60 fps. Terapkan parallax CSS 2.5D, zoom/pan halus, "
             "camera-shake ringan pada stempel, dan hindari Three.js/WebGL. "
             "Data boleh di-embed atau diimpor dari `../../workspace/03_concept.json`, "
             "`../../workspace/05_storyboard.json`, "
@@ -2623,7 +2615,7 @@ def start_production(topic):
 
     # ══════════════════════════════════════════════════════
     # STEP 8 ➜ Bima (Code QC & Render Engineer — RAM 6GB Safe)
-    #   Input: 07_draft_MainVideo.tsx, 04_script.json, daftar SFX & Maskot
+    #   Input: 07_draft_MainVideo.tsx, 04_script.json, daftar SFX
     # ══════════════════════════════════════════════════════
     bima_script_reference = {
         "total_frames": hafidatus_out.get("total_frames"),
@@ -2640,7 +2632,7 @@ def start_production(topic):
     bima_out = run_employee(
         "Bima (QC & Render)", 
         "08_bima_qc.md", 
-        f"Audit dan perbaiki kode MainVideo.tsx berikut ini:\n\n{reza_code}\n\nRingkasan durasi scene (workspace/04_script.json):\n{json.dumps(bima_script_reference, ensure_ascii=False)}\n\nDaftar file SFX tersedia: {json.dumps(available_sfx, ensure_ascii=False)}\nDaftar file Maskot tersedia: {json.dumps(available_mascot, ensure_ascii=False)}",
+        f"Audit dan perbaiki kode MainVideo.tsx berikut ini:\n\n{reza_code}\n\nRingkasan durasi scene (workspace/04_script.json):\n{json.dumps(bima_script_reference, ensure_ascii=False)}\n\nDaftar file SFX tersedia: {json.dumps(available_sfx, ensure_ascii=False)}",
         expect_json=True
     )
     save_workspace("08_qc_report.json", bima_out)
@@ -2663,7 +2655,7 @@ def start_production(topic):
     #   Input: 6 Frame hasil render, 05_storyboard.json, 04_script.json
     # ══════════════════════════════════════════════════════
     sample_frames, still_paths = capture_preview_frames(
-        hafidatus_out.get("total_frames", 90 * FPS), hafidatus_out.get("scenes")
+        hafidatus_out.get("total_frames", 110 * FPS), hafidatus_out.get("scenes")
     )
 
     tara_visual_context = _compact_tara_input(
