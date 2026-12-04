@@ -17,6 +17,7 @@ from run_office import (
     _compact_kevin_context,
     _compact_tara_input,
     _normalize_storyboard,
+    _snap_storyboard_to_word_timings,
     _escape_text_with_breath_breaks,
     _generate_voiceover_with_revisions,
     _rate_limit_wait_seconds,
@@ -989,6 +990,88 @@ class SceneTimingTests(unittest.TestCase):
 
         # Scene 4 audience_cta defaults to cta_comment.
         self.assertEqual(scenes[3]["elements"]["visual_motif"], "cta_comment")
+
+    def test_snap_storyboard_to_word_timings_overwrites_llm_frames_and_clamps(self):
+        script = {
+            "scenes": [
+                {
+                    "scene_id": 1,
+                    "duration_frames": 240,
+                    "highlight_keyword": "rahasia",
+                    "word_timings": [
+                        {"word": "Ini", "start_frame": 0, "end_frame": 20},
+                        {"word": "adalah", "start_frame": 20, "end_frame": 50},
+                        {"word": "rahasia,", "start_frame": 96, "end_frame": 130},
+                        {"word": "angkanya", "start_frame": 140, "end_frame": 170},
+                        {"word": "tiga.", "start_frame": 180, "end_frame": 220},
+                    ],
+                },
+                {
+                    "scene_id": 2,
+                    "duration_frames": 180,
+                    "highlight_keyword": "tidakada",
+                    "word_timings": [
+                        {"word": "Fakta", "start_frame": 10, "end_frame": 45},
+                        {"word": "nyata.", "start_frame": 50, "end_frame": 90},
+                    ],
+                },
+            ]
+        }
+        storyboard = {
+            "scenes_blueprint": [
+                {
+                    "scene_id": 1,
+                    "animation_preset": {
+                        "camera_shake_frame": 9999,
+                        "stagger_delays": {"stamp": 888, "props": 500},
+                    },
+                    "sfx_moments": [
+                        {"moment": "cut_masuk", "suggested_sfx": "whoosh", "offset_frame": 12},
+                        {"moment": "stempel_kunci", "suggested_sfx": "ding", "offset_frame": 999},
+                        {"moment": "counter_angka", "suggested_sfx": "pop", "offset_frame": 400},
+                    ],
+                    "elements": {
+                        "highlight_keyword": "rahasia",
+                        "beats": [
+                            {"keyword": "RAHASIA", "effect": "stamp"},
+                            {"keyword": "tiga", "effect": "counter"},
+                        ],
+                    },
+                },
+                {
+                    "scene_id": 2,
+                    "animation_preset": {
+                        "camera_shake_frame": -15,
+                        "stagger_delays": {"stamp": 900, "props": 4},
+                    },
+                    "sfx_moments": [
+                        {"moment": "stempel_fakta", "suggested_sfx": "ding", "offset_frame": 900},
+                    ],
+                    "elements": {
+                        "highlight_keyword": "tidakada",
+                        "beats": [{"keyword": "katayanggakada", "effect": "stamp"}],
+                    },
+                },
+            ]
+        }
+
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            snapped = _snap_storyboard_to_word_timings(storyboard, script)
+
+        s1 = snapped["scenes_blueprint"][0]
+        self.assertEqual(s1["animation_preset"]["camera_shake_frame"], 96)
+        self.assertEqual(s1["animation_preset"]["stagger_delays"]["stamp"], 96)
+        self.assertEqual(s1["animation_preset"]["stagger_delays"]["props"], 239)
+        self.assertEqual(s1["sfx_moments"][0]["offset_frame"], 0)
+        self.assertEqual(s1["sfx_moments"][1]["offset_frame"], 96)
+        self.assertEqual(s1["sfx_moments"][2]["offset_frame"], 180)
+
+        s2 = snapped["scenes_blueprint"][1]
+        self.assertIn("WARNING", stdout.getvalue())
+        self.assertTrue(0 <= s2["animation_preset"]["camera_shake_frame"] < 180)
+        self.assertTrue(0 <= s2["animation_preset"]["stagger_delays"]["stamp"] < 180)
+        self.assertTrue(0 <= s2["sfx_moments"][0]["offset_frame"] < 180)
 
     def test_spring_fps_sanitizer_defines_fps_in_every_call(self):
         source = """

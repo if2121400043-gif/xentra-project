@@ -532,6 +532,182 @@ def _normalize_storyboard(storyboard, script):
     return storyboard
 
 
+def _normalize_word_token(value):
+    return re.sub(r"^[^\w]+|[^\w]+$", "", str(value or "").casefold(), flags=re.UNICODE)
+
+
+def _resolve_keyword_start_frame(word_timings, keyword, duration_frames):
+    if not isinstance(word_timings, list) or not keyword:
+        return None
+    clean_kw = str(keyword).strip()
+    if not clean_kw:
+        return None
+    parts = [
+        _normalize_word_token(part)
+        for part in re.split(r"\s+", clean_kw)
+        if _normalize_word_token(part)
+    ]
+    if not parts:
+        return None
+    target = parts[0]
+    for timing in word_timings:
+        if not isinstance(timing, dict):
+            continue
+        word_raw = timing.get("word") if timing.get("word") is not None else timing.get("text")
+        token = _normalize_word_token(word_raw)
+        if not token:
+            continue
+        matched = (
+            token == target
+            or target in token
+            or (len(token) >= 3 and token in target)
+        )
+        if matched:
+            start = timing.get("start_frame")
+            if start is None:
+                start = timing.get("startFrame")
+            if isinstance(start, (int, float)) and not isinstance(start, bool):
+                return max(0, min(duration_frames - 1, int(round(start))))
+    return None
+
+
+def _clamp_frame(value, duration_frames, default=0):
+    max_frame = max(0, duration_frames - 1)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return max(0, min(max_frame, int(round(value))))
+    return max(0, min(max_frame, default))
+
+
+def _snap_storyboard_to_word_timings(storyboard, script):
+    if not isinstance(storyboard, dict):
+        return storyboard
+    storyboard = json.loads(json.dumps(storyboard, ensure_ascii=False))
+
+    script_by_id = {
+        scene.get("scene_id"): scene
+        for scene in (script or {}).get("scenes", [])
+        if isinstance(scene, dict) and scene.get("scene_id") is not None
+    }
+
+    for bp in storyboard.get("scenes_blueprint", []):
+        if not isinstance(bp, dict):
+            continue
+        scene_id = bp.get("scene_id")
+        script_scene = script_by_id.get(scene_id, {})
+        duration_frames = max(
+            1,
+            int(
+                script_scene.get("duration_frames")
+                or bp.get("duration_frames")
+                or 1
+            ),
+        )
+        bp["duration_frames"] = duration_frames
+        word_timings = script_scene.get("word_timings") or []
+        elements = bp.get("elements")
+        if not isinstance(elements, dict):
+            elements = {}
+            bp["elements"] = elements
+
+        beats = elements.get("beats") if isinstance(elements.get("beats"), list) else []
+        highlight_keyword = (
+            elements.get("highlight_keyword")
+            or script_scene.get("highlight_keyword")
+            or ""
+        )
+
+        resolved_by_effect = {}
+        first_resolved = None
+        warned = False
+
+        for beat in beats:
+            if not isinstance(beat, dict):
+                continue
+            kw = beat.get("keyword")
+            effect = beat.get("effect") or "stamp"
+            snapped = _resolve_keyword_start_frame(word_timings, kw, duration_frames)
+            if snapped is None:
+                if str(kw or "").strip():
+                    print(
+                        f"[⚠️] WARNING: Keyword beat {kw!r} pada Scene {scene_id} "
+                        "tidak ditemukan di word_timings."
+                    )
+                    warned = True
+                continue
+            if effect not in resolved_by_effect:
+                resolved_by_effect[effect] = snapped
+            if first_resolved is None:
+                first_resolved = snapped
+
+        highlight_snapped = _resolve_keyword_start_frame(
+            word_timings, highlight_keyword, duration_frames
+        )
+        if highlight_snapped is None and str(highlight_keyword).strip() and not warned:
+            print(
+                f"[⚠️] WARNING: Keyword {highlight_keyword!r} pada Scene {scene_id} "
+                "tidak ditemukan di word_timings."
+            )
+
+        primary_snap = (
+            resolved_by_effect.get("stamp")
+            if "stamp" in resolved_by_effect
+            else highlight_snapped
+            if highlight_snapped is not None
+            else first_resolved
+        )
+        if primary_snap is None:
+            primary_snap = _clamp_frame(duration_frames // 3, duration_frames, 0)
+
+        counter_snap = resolved_by_effect.get("counter", primary_snap)
+
+        preset = bp.get("animation_preset")
+        if not isinstance(preset, dict):
+            preset = {}
+            bp["animation_preset"] = preset
+        preset["camera_shake_frame"] = primary_snap
+
+        stagger = preset.get("stagger_delays")
+        if not isinstance(stagger, dict):
+            stagger = {}
+            preset["stagger_delays"] = stagger
+        stagger["stamp"] = primary_snap
+        stagger["props"] = _clamp_frame(stagger.get("props", 4), duration_frames, 4)
+
+        sfx_moments = bp.get("sfx_moments")
+        if isinstance(sfx_moments, list):
+            for moment in sfx_moments:
+                if not isinstance(moment, dict):
+                    continue
+                label = str(moment.get("moment") or "").casefold()
+                sfx_name = str(moment.get("suggested_sfx") or "").casefold()
+                is_entry = (
+                    "cut" in label
+                    or "masuk" in label
+                    or "transisi" in label
+                    or ("whoosh" in sfx_name and (moment.get("offset_frame") or 0) == 0)
+                )
+                is_stamp_or_stat = bool(
+                    re.search(
+                        r"stamp|stempel|angka|stat|counter|beat|utama|kunci|kejutan|fakta|mitos|hit|banting",
+                        label,
+                    )
+                ) or (sfx_name in {"ding", "glitch", "chime"} and not is_entry)
+
+                if is_entry:
+                    moment["offset_frame"] = 0
+                elif is_stamp_or_stat:
+                    if re.search(r"angka|stat|counter", label) and "counter" in resolved_by_effect:
+                        moment["offset_frame"] = counter_snap
+                    else:
+                        moment["offset_frame"] = primary_snap
+                else:
+                    moment["offset_frame"] = _clamp_frame(
+                        moment.get("offset_frame", 0), duration_frames, 0
+                    )
+
+    return storyboard
+
+
 def _sync_remotion_json_assets():
     source_dir = os.path.join(REMOTION_DIR, "src")
     os.makedirs(source_dir, exist_ok=True)
@@ -2787,6 +2963,7 @@ def start_production(topic):
         f"Sistem Desain Zibyan:\n{json.dumps(zibyan_out['design_system'], ensure_ascii=False)}\n\nHasil Riset Nadia:\n{json.dumps(nadia_out, ensure_ascii=False)}\n\nNaskah Scene Hafidatus (sudah disinkronkan dengan durasi audio):\n{json.dumps(hafidatus_out['scenes'], ensure_ascii=False)}\n\nAset SFX Tersedia di public/sfx/: {json.dumps(available_sfx, ensure_ascii=False)}"
     )
     sofi_out = _normalize_storyboard(sofi_out, hafidatus_out)
+    sofi_out = _snap_storyboard_to_word_timings(sofi_out, hafidatus_out)
     save_workspace("05_storyboard.json", sofi_out)
 
     # ══════════════════════════════════════════════════════
