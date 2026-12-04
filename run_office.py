@@ -1566,14 +1566,42 @@ def _missing_json_import_fallback(import_block):
 
 def _sanitize_missing_local_json_imports(tsx_code):
     source_root = os.path.join(REMOTION_DIR, "src")
+    local_json_files = {
+        "designSystem.json",
+        "scriptData.json",
+        "scenesBlueprint.json",
+        "soundDesign.json",
+    }
+
+    def normalize_local_json_specifier(specifier):
+        if (
+            specifier.startswith("../")
+            and specifier[3:] in local_json_files
+        ):
+            return f"./{specifier[3:]}"
+        return specifier
+
     require_pattern = re.compile(
         r"""(?P<prefix>\brequire\s*\(\s*)(?P<quote>['"])"""
-        r"""(?P<specifier>\./[^'"]+\.json)(?P=quote)"""
+        r"""(?P<specifier>\.{1,2}/[^'"]+\.json)(?P=quote)"""
         r"""(?P<suffix>\s*\))"""
     )
 
     def replace_missing_require(match):
-        specifier = match.group("specifier")
+        original_specifier = match.group("specifier")
+        specifier = normalize_local_json_specifier(original_specifier)
+        if specifier != original_specifier:
+            print(
+                f"[⚠️] JSON require {original_specifier!r} salah jalur; "
+                f"menggunakan {specifier}."
+            )
+            quote = match.group("quote")
+            return (
+                f"{match.group('prefix')}{quote}{specifier}{quote}"
+                f"{match.group('suffix')}"
+            )
+        if not specifier.startswith("./"):
+            return match.group(0)
         if _relative_file_exists(source_root, specifier[2:]):
             return match.group(0)
         workspace_path = _workspace_json_import_path(specifier)
@@ -1616,19 +1644,40 @@ def _sanitize_missing_local_json_imports(tsx_code):
             line_index += 1
             specifier = _import_specifier("".join(import_lines))
 
-        if not (
-            specifier
-            and specifier.startswith("./")
-            and specifier.endswith(".json")
-        ):
+        if not (specifier and specifier.endswith(".json")):
             sanitized_lines.extend(lines[import_start:line_index])
             continue
+        normalized_specifier = normalize_local_json_specifier(specifier)
+        import_block = "".join(lines[import_start:line_index])
+        if normalized_specifier != specifier:
+            quote_match = re.search(
+                re.escape(specifier),
+                import_block,
+            )
+            if quote_match is None:
+                raise RuntimeError(
+                    f"Could not rewrite incorrect JSON import {specifier!r}."
+                )
+            import_block = (
+                import_block[:quote_match.start()]
+                + normalized_specifier
+                + import_block[quote_match.end():]
+            )
+            specifier = normalized_specifier
+            print(
+                f"[⚠️] JSON import path salah jalur; "
+                f"menggunakan {specifier}."
+            )
+            sanitized_lines.append(import_block)
+            continue
+        if not specifier.startswith("./"):
+            sanitized_lines.append(import_block)
+            continue
         if _relative_file_exists(source_root, specifier[2:]):
-            sanitized_lines.extend(lines[import_start:line_index])
+            sanitized_lines.append(import_block)
             continue
 
         workspace_path = _workspace_json_import_path(specifier)
-        import_block = "".join(lines[import_start:line_index])
         if workspace_path:
             quote_match = re.search(r"""(['"])\./[^'"]+\.json\1""", import_block)
             if quote_match is None:
@@ -2128,9 +2177,40 @@ def _typecheck_remotion_project():
             f"{MAX_TSC_REPAIR_ATTEMPTS + 1}).\n{diagnostics}"
         )
         if repair_attempt == MAX_TSC_REPAIR_ATTEMPTS:
+            canonical_tsx = _sanitize_remotion_tsx(
+                _canonical_remotion_main_video_template()
+            )
+            _validate_remotion_visual_engine(canonical_tsx)
+            with open(target_tsx, "w", encoding="utf-8") as target_file:
+                target_file.write(canonical_tsx)
+            print(
+                "[⚠️] Perbaikan Bima habis; memasang template kanonik "
+                "sebagai fallback terakhir."
+            )
+            fallback_result = subprocess.run(
+                "npx tsc --noEmit",
+                cwd=REMOTION_DIR,
+                shell=True,
+                capture_output=True,
+                text=True,
+            )
+            fallback_diagnostics = "\n".join(
+                output.strip()
+                for output in (fallback_result.stdout, fallback_result.stderr)
+                if output and output.strip()
+            )
+            if fallback_result.returncode == 0:
+                if fallback_diagnostics:
+                    print(fallback_diagnostics)
+                print(
+                    "[✅] TypeScript Remotion lulus dengan template kanonik."
+                )
+                return
             raise RuntimeError(
-                "Remotion TypeScript check failed after "
-                f"{MAX_TSC_REPAIR_ATTEMPTS} Bima repairs:\n{diagnostics}"
+                "Remotion TypeScript check failed after Bima repairs and "
+                "canonical fallback:\n"
+                f"tsc exit code: {fallback_result.returncode}\n"
+                f"{fallback_diagnostics or '(no compiler output)'}"
             )
 
         with open(target_tsx, "r", encoding="utf-8") as source_file:

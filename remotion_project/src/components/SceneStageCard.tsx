@@ -31,11 +31,12 @@ const { fontFamily: interFontFamily } = loadFont('normal', {
 type MascotExpression = 'kaget' | 'mikir' | 'senyum';
 
 interface SceneCardData {
-  scene_id: number;
-  scene_role: string;
-  duration_frames: number;
-  on_screen_headline: string;
-  on_screen_subtext: string;
+  scene_id?: number;
+  scene_role?: string;
+  duration_frames?: number;
+  on_screen_headline?: string;
+  on_screen_subtext?: string;
+  [key: string]: any;
 }
 
 interface SceneBlueprintData {
@@ -66,7 +67,7 @@ interface SceneBlueprintData {
 }
 
 interface SceneStageCardProps {
-  scene: SceneCardData;
+  scene?: SceneCardData | null;
   blueprint?: SceneBlueprintData;
 }
 
@@ -153,8 +154,11 @@ export const SceneStageCard: React.FC<SceneStageCardProps> = ({
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const elements = blueprint?.elements;
-  const headline = elements?.headline || scene.on_screen_headline;
-  const subtext = elements?.subtext || scene.on_screen_subtext;
+  const sceneId = scene?.scene_id ?? 1;
+  const sceneRole = scene?.scene_role ?? 'content';
+  const durationFrames = Math.max(1, scene?.duration_frames ?? 1);
+  const headline = elements?.headline ?? scene?.on_screen_headline ?? '';
+  const subtext = elements?.subtext ?? scene?.on_screen_subtext ?? '';
   const highlightStat =
     elements?.highlight_stat ||
     elements?.callout_value ||
@@ -163,13 +167,13 @@ export const SceneStageCard: React.FC<SceneStageCardProps> = ({
   const iconName = elements?.lucide_icon || '';
   const Icon =
     ICONS[iconName] ||
-    DEFAULT_ICONS[(Math.max(1, scene.scene_id) - 1) % DEFAULT_ICONS.length];
+    DEFAULT_ICONS[(sceneId - 1) % DEFAULT_ICONS.length];
   const expression = normalizeExpression(
     elements?.mascot_expression ||
       blueprint?.mascot_overlay?.expression_context ||
-      (scene.scene_role === 'hook'
+      (sceneRole === 'hook'
         ? 'kaget'
-        : scene.scene_role === 'audience_cta'
+        : sceneRole === 'audience_cta'
           ? 'senyum'
           : 'mikir'),
   );
@@ -211,7 +215,7 @@ export const SceneStageCard: React.FC<SceneStageCardProps> = ({
   });
   const cameraPush = interpolate(
     frame,
-    [0, Math.max(1, scene.duration_frames)],
+    [0, durationFrames],
     [
       1,
       cameraMotion === 'zoom_in' ||
@@ -238,7 +242,7 @@ export const SceneStageCard: React.FC<SceneStageCardProps> = ({
     cameraMotion === 'gentle_pan_right'
       ? interpolate(
           frame,
-          [0, Math.max(1, scene.duration_frames)],
+          [0, durationFrames],
           cameraMotion === 'gentle_pan_left'
             ? [8, -16]
             : cameraMotion === 'gentle_pan_right'
@@ -249,7 +253,7 @@ export const SceneStageCard: React.FC<SceneStageCardProps> = ({
       : 0;
   const counterDelay = stampDelay;
   const iconSize = 184;
-  const isCta = scene.scene_role === 'audience_cta';
+  const isCta = sceneRole === 'audience_cta';
   const mascotWidth = isCta ? 380 : 340;
 
   return (

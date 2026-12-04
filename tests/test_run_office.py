@@ -1087,14 +1087,23 @@ const sfx = staticFile('sfx/missing.wav');
             os.makedirs(workspace_dir)
             for path in (
                 os.path.join(source_dir, "local.json"),
+                os.path.join(source_dir, "designSystem.json"),
+                os.path.join(source_dir, "scriptData.json"),
+                os.path.join(source_dir, "scenesBlueprint.json"),
+                os.path.join(source_dir, "soundDesign.json"),
                 os.path.join(workspace_dir, "03_concept.json"),
                 os.path.join(workspace_dir, "05_storyboard.json"),
             ):
                 with open(path, "w", encoding="utf-8") as data_file:
                     json.dump({}, data_file)
 
-            source = """const design = require('./designSystem.json');
+            source = """const design = require('./03_concept.json');
+const repairedRequire = require('../scenesBlueprint.json');
+const workspaceRequire = require('../../workspace/03_concept.json');
 const absentRequire = require('./not-created-require.json');
+import repairedDesign from '../designSystem.json';
+import repairedScript from '../scriptData.json';
+import repairedSound from '../soundDesign.json';
 import blueprint from './05_storyboard.json';
 import local from './local.json';
 import absent from './not-created.json';
@@ -1109,6 +1118,26 @@ import { tone as paletteTone } from './not-created-2.json';
 
         self.assertIn(
             "require('../../workspace/03_concept.json')",
+            sanitized,
+        )
+        self.assertIn(
+            "require('./scenesBlueprint.json')",
+            sanitized,
+        )
+        self.assertIn(
+            "require('../../workspace/03_concept.json')",
+            sanitized,
+        )
+        self.assertIn(
+            "import repairedDesign from './designSystem.json';",
+            sanitized,
+        )
+        self.assertIn(
+            "import repairedScript from './scriptData.json';",
+            sanitized,
+        )
+        self.assertIn(
+            "import repairedSound from './soundDesign.json';",
             sanitized,
         )
         self.assertIn(
@@ -1224,13 +1253,14 @@ import { tone as paletteTone } from './not-created-2.json';
         self.assertTrue(bima.call_args.kwargs["expect_json"])
         self.assertIn("fps: 60", source_file().write.call_args.args[0])
 
-    def test_remotion_typecheck_stops_after_two_bima_repairs(self):
+    def test_remotion_typecheck_uses_canonical_after_two_bima_repairs(self):
         source_file = mock_open(read_data="const OldMainVideo = () => null;")
         failure = SimpleNamespace(
             returncode=2,
             stdout="",
             stderr="src/MainVideo.tsx(1,1): error TS2322",
         )
+        success = SimpleNamespace(returncode=0, stdout="", stderr="")
         with (
             patch("builtins.open", source_file),
             patch("run_office._sanitize_workspace_public_asset_references"),
@@ -1238,18 +1268,21 @@ import { tone as paletteTone } from './not-created-2.json';
             patch("run_office._validate_remotion_visual_engine"),
             patch(
                 "run_office.subprocess.run",
-                side_effect=[failure, failure, failure],
+                side_effect=[failure, failure, failure, success],
             ) as run,
             patch(
                 "run_office.run_employee",
                 return_value={"clean_tsx_code": "const MainVideo = () => null;"},
             ) as bima,
-            self.assertRaisesRegex(RuntimeError, "after 2 Bima repairs"),
         ):
             _typecheck_remotion_project()
 
-        self.assertEqual(run.call_count, 3)
+        self.assertEqual(run.call_count, 4)
         self.assertEqual(bima.call_count, 2)
+        self.assertIn(
+            "import { SceneStageCard } from './components/SceneStageCard';",
+            source_file().write.call_args.args[0],
+        )
 
     def test_remotion_render_typechecks_before_rendering(self):
         order = []
